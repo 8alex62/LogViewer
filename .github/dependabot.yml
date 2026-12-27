@@ -24,9 +24,9 @@ updates:
     commit-message:
       prefix: "⬆️ build(client):"
     groups:
-      # Apart from the others: ReactiveUI has to wait for ReactiveUI.Avalonia.
+      # Apart from the others: ReactiveUI and Splat have to wait for ReactiveUI.Avalonia.
       reactiveui:
-        patterns: ["ReactiveUI*"]
+        patterns: ["ReactiveUI*", "Splat*"]
       nuget-minor-patch:
         update-types: [minor, patch]
     ignore:

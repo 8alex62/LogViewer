@@ -101,6 +101,12 @@ dotnet run --project mocks/LogViewer.Client.Mocks   # same views on mocks, witho
 
 The client does not start the Core yet.
 
+The desktop client writes its own logs to the console and to one file per level (`info.log`, `warn.log`, `error.log`…), in `%LOCALAPPDATA%\LogViewer\logs` on Windows and `~/.local/share/LogViewer/logs` on Linux. A file that reaches 5 MiB becomes `info_01.log`, and only one old file is kept per level. Add `--debug` to get the debug and trace logs too:
+
+```bash
+dotnet run --project src/LogViewer.Desktop -- --debug
+```
+
 To preview a view in VS Code, install the recommended Avalonia extension, open the `.axaml` file, run **Avalonia: Select Previewer Project** and choose `LogViewer.Client.Mocks`. Bindings are in the code-behind: after changing one, run **Avalonia: Rebuild Project and Restart Previewer**.
 
 ### Check the server by hand
@@ -160,9 +166,9 @@ dotnet test -c Release --no-build
 |---|---|
 | `LogViewer.Client.Core.Tests` | View models, without a UI |
 | `LogViewer.Client.UI.Tests` | Views, without a screen, on the mocks |
-| `LogViewer.Desktop.Tests` | The real application starts: some versions of the UI packages build together but crash at startup |
+| `LogViewer.Desktop.Tests` | The real application starts (some versions of the UI packages build together but crash at startup), and its logs |
 
-`.editorconfig` sets the C# style, and the build refuses code that breaks it: block-scoped namespaces with the `using` directives inside, and `this.` before fields and properties. Assertions are written with [Shouldly](https://docs.shouldly.org). NuGet versions are all set in `client/Directory.Packages.props`.
+`.editorconfig` sets the C# style, and the build refuses code that breaks it: block-scoped namespaces with the `using` directives inside, `this.` before fields and properties, and explicit types instead of `var`. Assertions are written with [Shouldly](https://docs.shouldly.org). NuGet versions are all set in `client/Directory.Packages.props`.
 
 Avalonia sends anonymous statistics **when the client is built**, never when it runs. Set the environment variable `AVALONIA_TELEMETRY_OPTOUT=1` to turn them off on your machine; the CI does.
 

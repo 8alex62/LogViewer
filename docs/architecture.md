@@ -70,6 +70,7 @@ flowchart BT
 4. NuGet versions are set in `client/Directory.Packages.props`, never in a project.
 5. Services are registered with Microsoft.Extensions.DependencyInjection, plugged into Splat, the service locator of ReactiveUI. Classes receive them through their constructor; only `App` and `DesignData` ask Splat for a view model.
 6. Services are mocked, view models are not. A new service that needs the outside comes with its mock in `LogViewer.Client.Mocks`; a new view comes with its view model in `DesignData`, so that it can be previewed.
+7. Classes log through `ILogger<T>`, received by their constructor. Only `LogViewer.Desktop` knows NLog, configured in C# (`NLogSetup`): console and one file per level, from `Info` for our code and `Warn` for the libraries, or everything with `--debug`.
 
 ## Contract
 
@@ -78,3 +79,5 @@ flowchart BT
 ## Privacy
 
 Log files never leave the user's machine. In web mode they are read in place by the browser worker; nothing is uploaded or persisted (see ADR 0003 and ADR 0005).
+
+The logs of the application itself are files on the user's disk: a message never holds the name, the path or the content of a file the user opened, nor a filter, at any level.

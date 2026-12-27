@@ -23,7 +23,7 @@ namespace LogViewer.Desktop.Tests
         [AvaloniaFact]
         public void MainWindowOpens()
         {
-            var window = new MainWindow { ViewModel = AppLocator.GetService<MainWindowViewModel>() };
+            MainWindow window = new() { ViewModel = AppLocator.GetService<MainWindowViewModel>() };
 
             window.Show();
             Dispatcher.UIThread.RunJobs(); // The bindings start once the window is loaded.

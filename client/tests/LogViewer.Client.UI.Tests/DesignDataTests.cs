@@ -1,5 +1,6 @@
 namespace LogViewer.Client.UI.Tests
 {
+    using System.Reflection;
     using Avalonia.Headless.XUnit;
 
     public class DesignDataTests
@@ -8,7 +9,7 @@ namespace LogViewer.Client.UI.Tests
         [AvaloniaFact]
         public void EveryPreviewHasItsViewModel()
         {
-            var properties = typeof(DesignData).GetProperties();
+            PropertyInfo[] properties = typeof(DesignData).GetProperties();
 
             properties.ShouldNotBeEmpty();
             properties.ShouldAllBe(property => property.GetValue(null) != null);

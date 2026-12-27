@@ -11,8 +11,8 @@ namespace LogViewer.Client.UI.Tests.Views
         [AvaloniaFact]
         public void ShowsTheTitleOfItsViewModel()
         {
-            var viewModel = AppLocator.GetService<MainWindowViewModel>().ShouldNotBeNull();
-            var window = new MainWindow { ViewModel = viewModel };
+            MainWindowViewModel viewModel = AppLocator.GetService<MainWindowViewModel>().ShouldNotBeNull();
+            MainWindow window = new() { ViewModel = viewModel };
 
             window.Show();
             Dispatcher.UIThread.RunJobs(); // The bindings start once the window is loaded.

@@ -8,6 +8,12 @@
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />
   </ItemGroup>
 
+  <ItemGroup Label="Logs">
+    <PackageVersion Include="NLog.Extensions.Logging" Version="6.3.0" />
+    <!-- The version of Splat that ReactiveUI is built with. -->
+    <PackageVersion Include="Splat.NLog" Version="22.0.1" />
+  </ItemGroup>
+
   <ItemGroup Label="UI">
     <PackageVersion Include="Avalonia" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.2.2" />
