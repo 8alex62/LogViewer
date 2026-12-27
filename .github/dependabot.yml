@@ -15,6 +15,25 @@ updates:
       cargo-minor-patch:
         update-types: [minor, patch]
 
+  - package-ecosystem: nuget
+    directory: /client
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "⬆️ build(client):"
+    groups:
+      # Apart from the others: ReactiveUI has to wait for ReactiveUI.Avalonia.
+      reactiveui:
+        patterns: ["ReactiveUI*"]
+      nuget-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Avalonia.Headless.XUnit does not support xUnit 4 yet.
+      - dependency-name: "xunit*"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: github-actions
     directory: /
     target-branch: develop
