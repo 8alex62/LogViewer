@@ -1,0 +1,43 @@
+# AGENTS.md
+
+Rules for whoever writes code here, human or AI agent. They complete [docs/architecture.md](docs/architecture.md) (layers), [CONTRIBUTING.md](CONTRIBUTING.md) (branches, commits, pull requests) and the [README](README.md#tests-and-quality-checks) (commands to run before a pull request).
+
+## Where files go
+
+**In C#, a file lives in the folder of its role, never loose at the root of a project.** Only the entry points stay at the root: `Program`, `App` and, in the tests, `HeadlessApp` and `StartupTests`.
+
+| Role | Folder |
+|---|---|
+| State of the application (`CoreState`) | `LogViewer.Client.Core/States/` |
+| Interface of a service (`ICoreStatus`) | `LogViewer.Client.Core/Services/` |
+| View model | `LogViewer.Client.Core/ViewModels/` |
+| Registration of services | `DependencyInjection/` of the project that owns them |
+| View | `LogViewer.Client.UI/Views/` |
+| Data of the XAML previewer | `LogViewer.Client.UI/Design/` |
+| Child process | `LogViewer.Desktop/Processes/` |
+| Logs of the application | `LogViewer.Desktop/Logging/` |
+| Mock of a service | `LogViewer.Client.Mocks/Services/` |
+| Test | Same folder as the class it tests, in the test project |
+
+- A new role gets a new folder: do not use one that is only close enough. Add it to this table.
+- The namespace follows the folder; the build checks it.
+- One type per file, except small private or test-only types.
+- In Rust, a file already is a module: make a folder only when a module needs several files, like `grpc/`.
+
+## Clean Architecture
+
+- Dependencies point inward, in the Core as in the client. The interface lives in the inner layer, its implementation in the outer one: `ICoreStatus` in `LogViewer.Client.Core`, `CoreProcess` in `LogViewer.Desktop`.
+- Business rules (log entries, levels, formats, filters) live in `logviewer-domain`, in Rust. The client has no domain project: a second one would split these rules between two languages. `LogViewer.Client.Core` is its inner layer and only holds the state of the application.
+
+## C# style
+
+The build checks what `.editorconfig` can express: block-scoped namespaces with the `using` directives inside, `this.` before fields and properties, never `var`. It cannot check these:
+
+- Bindings are written in the code-behind, inside `WhenActivated`, never in the XAML.
+- Views derive from `ReactiveWindow<T>` or `ReactiveUserControl<T>`.
+- Assertions use Shouldly, never `Assert`.
+- A new service that needs the outside comes with its mock, a new view with its `DesignData` and its UI test.
+
+## Privacy
+
+Log files never leave the machine ([ADR 0005](docs/adr/0005-privacy-logs-never-leave-the-machine.md)). A log message of the application never holds the name, the path or the content of a file the user opened, nor a filter, nor the token of the Core.

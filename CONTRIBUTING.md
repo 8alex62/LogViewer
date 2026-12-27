@@ -36,7 +36,7 @@ Before asking for a review:
 - [ ] The PR targets `develop`.
 - [ ] Tests are added or updated.
 - [ ] `cargo fmt`, `cargo clippy -D warnings` and `cargo test` pass in `core/` (see the [README](README.md#tests-and-quality-checks)).
-- [ ] The layer rules of [docs/architecture.md](docs/architecture.md) are respected.
+- [ ] The layer rules of [docs/architecture.md](docs/architecture.md) and the file and style rules of [AGENTS.md](AGENTS.md) are respected.
 - [ ] `CHANGELOG.md` is updated under *Unreleased*.
 - [ ] No real log content is committed: files in `samples/` are synthetic.
 
