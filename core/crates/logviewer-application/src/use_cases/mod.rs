@@ -6,5 +6,7 @@
 //! text file and return lines by range".
 
 mod get_lines;
+mod open_file;
 
 pub use get_lines::{GetLinesError, LinesPage, get_lines};
+pub use open_file::{OpenedFile, open_file};
