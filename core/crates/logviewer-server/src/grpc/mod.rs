@@ -1,5 +1,10 @@
 //! gRPC services (tonic): token check and proto ↔ domain mapping.
 
+mod service;
+
+pub use proto::log_viewer_service_server::LogViewerServiceServer;
+pub use service::CoreService;
+
 /// Messages and service generated from `/proto` by `build.rs`.
 #[allow(unused_qualifications, clippy::pedantic)]
 mod proto {

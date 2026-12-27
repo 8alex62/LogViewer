@@ -4,16 +4,29 @@
 //! shared token; exposes the Core over gRPC. This is the composition root:
 //! it picks the `native` infrastructure and hands it to the use cases.
 //!
-//! The gRPC transport is not wired yet (walking skeleton).
+//! The shared token is not checked yet.
 
 mod config;
 mod grpc;
 
-// Composition root: every layer is linked; the imports go once real code uses them.
-use logviewer_application as _;
-use logviewer_domain as _;
-use logviewer_infrastructure as _;
+use std::error::Error;
 
-fn main() {
-    println!("logviewer-server {}", env!("CARGO_PKG_VERSION"));
+use tokio::net::TcpListener;
+use tonic::transport::Server;
+use tonic::transport::server::TcpIncoming;
+
+use crate::config::Config;
+use crate::grpc::{CoreService, LogViewerServiceServer};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn Error>> {
+    let config = Config::from_args(std::env::args().skip(1))?;
+    let listener = TcpListener::bind(config.address()).await?;
+    println!("logviewer-server listening on {}", listener.local_addr()?);
+
+    Server::builder()
+        .add_service(LogViewerServiceServer::new(CoreService::default()))
+        .serve_with_incoming(TcpIncoming::from(listener))
+        .await?;
+    Ok(())
 }
