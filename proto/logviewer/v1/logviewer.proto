@@ -114,6 +114,8 @@ message GetLinesRequest {
   string file_id = 1;
   // Index of the first line of the page.
   uint64 offset = 2;
+  // Maximum number of lines to return. The page may be shorter: at the end of
+  // the file, or when `count` is above the limit of the server.
   uint32 count = 3;
   Filter filter = 4;
 }

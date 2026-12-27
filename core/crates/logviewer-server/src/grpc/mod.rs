@@ -1,6 +1,7 @@
 //! gRPC services (tonic): token check and proto ↔ domain mapping.
 
 mod service;
+mod status;
 
 pub use proto::log_viewer_service_server::LogViewerServiceServer;
 pub use service::CoreService;

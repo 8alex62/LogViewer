@@ -13,9 +13,14 @@ use tonic::{Request, Response, Status};
 
 use super::proto::log_viewer_service_server::LogViewerService;
 use super::proto::{
-    FileHandle, GetLinesRequest, GetLinesResponse, LogEntry, LogFormat, LogLevel, OpenFileRequest,
-    OpenFileResponse,
+    FileHandle, Filter, GetLinesRequest, GetLinesResponse, LogEntry, LogFormat, LogLevel,
+    OpenFileRequest, OpenFileResponse,
 };
+use super::status;
+
+/// Longest page returned by `GetLines`. gRPC clients refuse messages over 4 MiB
+/// by default: this leaves 4 KiB per line.
+const MAX_PAGE_LINES: u32 = 1_000;
 
 /// A local file opened by the server.
 type LocalFile = OpenedFile<FileSource, LineIndex, PlainTextParser>;
@@ -39,7 +44,7 @@ impl LogViewerService for CoreService {
         let (file, size) = spawn_blocking(move || open_local_file(&path))
             .await
             .map_err(|error| Status::internal(error.to_string()))?
-            .map_err(|error| Status::unknown(error.to_string()))?;
+            .map_err(|error| status::from_source_error(&error))?;
 
         let id = self.next_id.fetch_add(1, Ordering::Relaxed).to_string();
         self.files.write().await.insert(id.clone(), Arc::new(file));
@@ -58,6 +63,10 @@ impl LogViewerService for CoreService {
         request: Request<GetLinesRequest>,
     ) -> Result<Response<GetLinesResponse>, Status> {
         let request = request.into_inner();
+        if request.filter.unwrap_or_default() != Filter::default() {
+            return Err(Status::unimplemented("filters are not supported yet"));
+        }
+        let count = page_size(request.count);
 
         let file = self
             .files
@@ -65,12 +74,12 @@ impl LogViewerService for CoreService {
             .await
             .get(&request.file_id)
             .cloned()
-            .ok_or_else(|| Status::not_found("unknown file id"))?;
+            .ok_or_else(status::unknown_file_id)?;
 
-        let page = spawn_blocking(move || file.get_lines(request.offset, request.count))
+        let page = spawn_blocking(move || file.get_lines(request.offset, count))
             .await
             .map_err(|error| Status::internal(error.to_string()))?
-            .map_err(|error| Status::unknown(error.to_string()))?;
+            .map_err(|error| status::from_get_lines_error(&error))?;
 
         Ok(Response::new(GetLinesResponse {
             total_lines: page.total_lines,
@@ -85,6 +94,11 @@ fn open_local_file(path: &str) -> Result<(LocalFile, u64), SourceError> {
     let size = source.len();
     let file = open_file(source, LineIndex::default(), PlainTextParser)?;
     Ok((file, size))
+}
+
+/// Number of lines to read when the client asks for `count` lines.
+fn page_size(count: u32) -> u32 {
+    count.min(MAX_PAGE_LINES)
 }
 
 fn to_proto_entry(entry: logviewer_domain::LogEntry) -> LogEntry {
@@ -113,9 +127,9 @@ fn to_proto_level(level: Option<logviewer_domain::LogLevel>) -> LogLevel {
 mod tests {
     use tonic::{Code, Request};
 
-    use super::{CoreService, to_proto_entry};
+    use super::{CoreService, MAX_PAGE_LINES, page_size, to_proto_entry};
     use crate::grpc::proto::log_viewer_service_server::LogViewerService;
-    use crate::grpc::proto::{GetLinesRequest, LogLevel};
+    use crate::grpc::proto::{Filter, GetLinesRequest, LogLevel, OpenFileRequest};
 
     fn entry(level: Option<logviewer_domain::LogLevel>) -> logviewer_domain::LogEntry {
         logviewer_domain::LogEntry {
@@ -146,6 +160,48 @@ mod tests {
             ..GetLinesRequest::default()
         });
         let result = CoreService::default().get_lines(request).await;
+        assert!(matches!(result, Err(status) if status.code() == Code::FailedPrecondition));
+    }
+
+    #[tokio::test]
+    async fn missing_file_is_not_found() {
+        let request = Request::new(OpenFileRequest {
+            path: "does/not/exist.log".to_owned(),
+        });
+        let result = CoreService::default().open_file(request).await;
         assert!(matches!(result, Err(status) if status.code() == Code::NotFound));
+    }
+
+    #[test]
+    fn page_size_is_capped() {
+        assert_eq!(page_size(50), 50);
+        assert_eq!(page_size(MAX_PAGE_LINES), MAX_PAGE_LINES);
+        assert_eq!(page_size(u32::MAX), MAX_PAGE_LINES);
+    }
+
+    /// Code answered to a `GetLines` with this filter, on a service without open file.
+    async fn code_with_filter(filter: Filter) -> Option<Code> {
+        let request = Request::new(GetLinesRequest {
+            filter: Some(filter),
+            ..GetLinesRequest::default()
+        });
+        let result = CoreService::default().get_lines(request).await;
+        result.err().map(|status| status.code())
+    }
+
+    #[tokio::test]
+    async fn filter_is_refused() {
+        let filter = Filter {
+            text: "timeout".to_owned(),
+            ..Filter::default()
+        };
+        assert_eq!(code_with_filter(filter).await, Some(Code::Unimplemented));
+    }
+
+    #[tokio::test]
+    async fn empty_filter_is_accepted() {
+        // Past the filter check, the unknown file id is refused.
+        let code = code_with_filter(Filter::default()).await;
+        assert_eq!(code, Some(Code::FailedPrecondition));
     }
 }
