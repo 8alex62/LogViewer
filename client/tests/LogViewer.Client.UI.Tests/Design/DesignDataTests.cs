@@ -1,7 +1,8 @@
-namespace LogViewer.Client.UI.Tests
+namespace LogViewer.Client.UI.Tests.Design
 {
     using System.Reflection;
     using Avalonia.Headless.XUnit;
+    using LogViewer.Client.UI.Design;
 
     public class DesignDataTests
     {

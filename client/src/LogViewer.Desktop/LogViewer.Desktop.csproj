@@ -1,9 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Desktop entry point (Windows and Linux) and, later, the management of the Core process. -->
+  <!-- Desktop entry point (Windows and Linux) and management of the Core process. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
+
+  <!-- The Core, next to the application. Cargo builds it, not this project: without it, the application tells it. -->
+  <PropertyGroup>
+    <CoreProfile>debug</CoreProfile>
+    <CoreProfile Condition="'$(Configuration)' == 'Release'">release</CoreProfile>
+    <CoreFileName>logviewer-server</CoreFileName>
+    <CoreFileName Condition="$([MSBuild]::IsOSPlatform('Windows'))">logviewer-server.exe</CoreFileName>
+    <CoreFile>$(MSBuildThisFileDirectory)../../../core/target/$(CoreProfile)/$(CoreFileName)</CoreFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(CoreFile)" Condition="Exists('$(CoreFile)')" Link="$(CoreFileName)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="LogViewer.Desktop.Tests" />

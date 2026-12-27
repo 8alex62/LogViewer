@@ -1,9 +1,15 @@
 namespace LogViewer.Desktop
 {
     using Avalonia;
-    using LogViewer.Client.Core;
+    using LogViewer.Client.Core.DependencyInjection;
+    using LogViewer.Client.Core.Services;
     using LogViewer.Client.UI;
+    using LogViewer.Desktop.Logging;
+    using LogViewer.Desktop.Processes;
+    using Microsoft.Extensions.DependencyInjection;
+    using Microsoft.Extensions.Logging;
     using NLog;
+    using NLog.Extensions.Logging;
     using ReactiveUI.Avalonia.Splat;
 
     internal static class Program
@@ -17,14 +23,21 @@ namespace LogViewer.Desktop
             LogManager.Configuration = NLogSetup.CreateConfiguration(NLogSetup.LogsDirectory, debug: args.Contains("--debug"));
             LogManager.GetCurrentClassLogger().Info("LogViewer {Version} starts", typeof(Program).Assembly.GetName().Version);
 
-            return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            using NLogLoggerFactory loggers = new();
+            using CoreProcess core = new(CoreProcess.DefaultPath, loggers.CreateLogger<CoreProcess>());
+            core.Start();
+
+            return BuildAvaloniaApp(core).StartWithClassicDesktopLifetime(args);
         }
 
-        public static AppBuilder BuildAvaloniaApp() =>
+        public static AppBuilder BuildAvaloniaApp(ICoreStatus core) =>
             AppBuilder.Configure<App>()
                 .UsePlatformDetect()
                 .WithInterFont()
                 .LogToNLog()
-                .UseReactiveUIWithMicrosoftDependencyResolver(services => services.AddViewModels().AddNLogLoggers());
+                .UseReactiveUIWithMicrosoftDependencyResolver(services => services
+                    .AddViewModels()
+                    .AddSingleton(core)
+                    .AddNLogLoggers());
     }
 }

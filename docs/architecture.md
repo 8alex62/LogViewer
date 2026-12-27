@@ -54,10 +54,10 @@ flowchart BT
 
 | Project | Responsibility | May depend on |
 |---|---|---|
-| `LogViewer.Client.Core` | View models, models and interfaces | nothing (ReactiveUI and the dependency injection abstractions only) |
+| `LogViewer.Client.Core` | View models, states of the application and interfaces of the services | nothing (ReactiveUI and the dependency injection abstractions only) |
 | `LogViewer.Client.Infrastructure` | Implementations of the interfaces, e.g. the gRPC client of the Core *(empty for now)* | `Client.Core` |
 | `LogViewer.Client.UI` | Avalonia views, styles and `App`, shared by desktop and web | `Client.Core` |
-| `LogViewer.Desktop` | Desktop entry point, composition root; later, management of the Core process | all but the mocks |
+| `LogViewer.Desktop` | Desktop entry point, composition root, management of the Core process (`CoreProcess`) | all but the mocks |
 | `LogViewer.Client.Mocks` (`client/mocks/`) | Same views and view models, with mocks in place of the services that need the outside. For the XAML previewer and the UI tests, never shipped | `Client.UI`, `Client.Core` |
 
 `LogViewer.Browser`, the web entry point, comes with the web version (v0.5).
@@ -71,6 +71,18 @@ flowchart BT
 5. Services are registered with Microsoft.Extensions.DependencyInjection, plugged into Splat, the service locator of ReactiveUI. Classes receive them through their constructor; only `App` and `DesignData` ask Splat for a view model.
 6. Services are mocked, view models are not. A new service that needs the outside comes with its mock in `LogViewer.Client.Mocks`; a new view comes with its view model in `DesignData`, so that it can be previewed.
 7. Classes log through `ILogger<T>`, received by their constructor. Only `LogViewer.Desktop` knows NLog, configured in C# (`NLogSetup`): console and one file per level, from `Info` for our code and `Warn` for the libraries, or everything with `--debug`.
+8. Each file lives in the folder of its role, listed in [AGENTS.md](../AGENTS.md).
+
+## Core process (desktop)
+
+The client starts `logviewer-server` as a child process, and both talk through its standard streams before any gRPC call:
+
+1. The client starts it with `--port 0` and writes a new random token on the first line of its **standard input**. The token is not an argument, because other users of the machine can often read the arguments of a process.
+2. The server listens on a free port of `127.0.0.1` and writes `logviewer-server listening on 127.0.0.1:<port>` on its **standard output**: it is ready.
+3. Each request holds the header `authorization: Bearer <token>`. Without it, the server answers `UNAUTHENTICATED`.
+4. The client keeps the standard input open. The server ends as soon as it closes, which the system does when the client ends, even after a crash: no Core is left behind.
+
+If the Core cannot start or ends by itself, the main window tells the user. It is not started again.
 
 ## Contract
 

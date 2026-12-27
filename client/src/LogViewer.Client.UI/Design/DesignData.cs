@@ -1,4 +1,4 @@
-namespace LogViewer.Client.UI
+namespace LogViewer.Client.UI.Design
 {
     using LogViewer.Client.Core.ViewModels;
     using Splat;

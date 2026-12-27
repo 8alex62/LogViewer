@@ -1,4 +1,4 @@
-namespace LogViewer.Client.Core
+namespace LogViewer.Client.Core.DependencyInjection
 {
     using LogViewer.Client.Core.ViewModels;
     using Microsoft.Extensions.DependencyInjection;

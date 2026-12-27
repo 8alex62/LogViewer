@@ -1,4 +1,4 @@
-namespace LogViewer.Desktop
+namespace LogViewer.Desktop.Logging
 {
     using Avalonia;
     using Microsoft.Extensions.DependencyInjection;
