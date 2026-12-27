@@ -24,6 +24,8 @@ pub struct LogEntry {
     pub line_number: u64,
     /// Raw text of the entry, without the line terminator.
     pub raw: String,
+    /// Whether `raw` is only the start of the entry, cut because it was too long.
+    pub truncated: bool,
     /// Severity, when the format exposes one.
     pub level: Option<LogLevel>,
 }

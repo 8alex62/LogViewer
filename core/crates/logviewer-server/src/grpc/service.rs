@@ -18,8 +18,9 @@ use super::proto::{
 };
 use super::status;
 
-/// Longest page returned by `GetLines`. gRPC clients refuse messages over 4 MiB
-/// by default: this leaves 4 KiB per line.
+/// Most lines returned by `GetLines`. With `MAX_PAGE_BYTES`, which limits their
+/// text, it keeps a page under 4 MiB: gRPC clients refuse longer messages by
+/// default.
 const MAX_PAGE_LINES: u32 = 1_000;
 
 /// A local file opened by the server.
@@ -106,6 +107,7 @@ fn to_proto_entry(entry: logviewer_domain::LogEntry) -> LogEntry {
         line_number: entry.line_number,
         raw: entry.raw,
         level: to_proto_level(entry.level).into(),
+        truncated: entry.truncated,
         ..LogEntry::default()
     }
 }
@@ -135,6 +137,7 @@ mod tests {
         logviewer_domain::LogEntry {
             line_number: 7,
             raw: "hello".to_owned(),
+            truncated: false,
             level,
         }
     }
@@ -151,6 +154,17 @@ mod tests {
     fn entry_keeps_its_level() {
         let entry = to_proto_entry(entry(Some(logviewer_domain::LogLevel::Warn)));
         assert_eq!(entry.level(), LogLevel::Warn);
+    }
+
+    #[test]
+    fn entry_tells_whether_it_was_cut() {
+        let whole = entry(None);
+        let cut = logviewer_domain::LogEntry {
+            truncated: true,
+            ..whole.clone()
+        };
+        assert!(!to_proto_entry(whole).truncated);
+        assert!(to_proto_entry(cut).truncated);
     }
 
     #[tokio::test]

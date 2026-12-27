@@ -94,6 +94,38 @@ async fn opens_a_file_and_reads_its_lines() -> Result<(), Box<dyn Error>> {
 }
 
 #[tokio::test]
+async fn long_lines_are_cut_and_fit_in_a_message() -> Result<(), Box<dyn Error>> {
+    // 100 lines of 100 KiB: over the 4 MiB accepted by the client, even once cut.
+    let path = concat!(env!("CARGO_TARGET_TMPDIR"), "/long-lines.log");
+    std::fs::write(path, format!("{}\n", "x".repeat(100 * 1024)).repeat(100))?;
+
+    let mut server = RunningServer::start()?;
+    let mut client = server.connect().await?;
+
+    let request = OpenFileRequest {
+        path: path.to_owned(),
+    };
+    let response = client.open_file(request).await?.into_inner();
+    let file = response.file.ok_or("no file in the response")?;
+
+    let request = GetLinesRequest {
+        file_id: file.id,
+        offset: 0,
+        count: 100,
+        filter: None,
+    };
+    let page = client.get_lines(request).await?.into_inner();
+    assert_eq!(page.total_lines, 100);
+    assert_eq!(page.entries.len(), 16);
+    assert!(
+        page.entries
+            .iter()
+            .all(|entry| entry.truncated && entry.raw.len() == 64 * 1024)
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn missing_file_is_not_found() -> Result<(), Box<dyn Error>> {
     let mut server = RunningServer::start()?;
     let mut client = server.connect().await?;
