@@ -1,7 +1,7 @@
 //! Ports: what the use cases need from the outside world.
 //!
 //! The application layer only depends on these traits. The infrastructure
-//! provides one implementation per platform (memory-mapped file on desktop,
+//! provides one implementation per platform (positional reads on desktop,
 //! `Blob.slice` in the browser), selected by the presentation crate.
 
 use logviewer_domain::LogEntry;
