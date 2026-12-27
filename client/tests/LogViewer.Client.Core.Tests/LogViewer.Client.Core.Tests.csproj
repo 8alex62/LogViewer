@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/LogViewer.Client.Core/LogViewer.Client.Core.csproj" />
+  </ItemGroup>
+</Project>

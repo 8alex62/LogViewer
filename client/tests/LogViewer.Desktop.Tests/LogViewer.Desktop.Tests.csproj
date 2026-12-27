@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Starts the application with its real services. The views are tested in LogViewer.Client.UI.Tests, with mocks. -->
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless.XUnit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/LogViewer.Desktop/LogViewer.Desktop.csproj" />
+  </ItemGroup>
+</Project>

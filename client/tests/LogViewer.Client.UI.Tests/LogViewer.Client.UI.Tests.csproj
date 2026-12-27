@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests of the views, without a screen, on the mocks that the XAML previewer uses too. -->
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless.XUnit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../mocks/LogViewer.Client.Mocks/LogViewer.Client.Mocks.csproj" />
+  </ItemGroup>
+</Project>

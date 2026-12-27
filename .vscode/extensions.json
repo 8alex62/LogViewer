@@ -1,6 +1,8 @@
 {
   "recommendations": [
     "rust-lang.rust-analyzer",
+    "ms-dotnettools.csdevkit",
+    "avaloniateam.vscode-avalonia",
     "zxh404.vscode-proto3",
     "editorconfig.editorconfig",
     "repowise-dev.repowise"

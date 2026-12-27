@@ -6,7 +6,7 @@
 
 A fast, privacy-first viewer for large log files, on desktop (Windows, Linux) and in the browser.
 
-> **Status:** early development (Sprint 2, *Desktop walking skeleton*). The Core opens plain text files and serves their lines over gRPC; the desktop UI comes with the next stories.
+> **Status:** early development (Sprint 2, *Desktop walking skeleton*). The Core opens plain text files and serves their lines over gRPC; the desktop client opens an empty window, and shows these lines with the next stories.
 
 ## Goals
 
@@ -22,8 +22,8 @@ A fast, privacy-first viewer for large log files, on desktop (Windows, Linux) an
 | Desktop transport | gRPC with Protocol Buffers (`tonic` / `prost`), Core runs as a sidecar on `127.0.0.1` |
 | Web transport | Core compiled to `wasm32-unknown-unknown` (`wasm-bindgen`) in a Web Worker, protobuf `Envelope` over `postMessage` |
 | Contract | `proto/` linted with [`buf`](https://buf.build) (STANDARD rules) |
-| UI | C# / [Avalonia](https://avaloniaui.net) (desktop and WASM), MVVM *(not scaffolded yet)* |
-| CI | GitHub Actions: fmt, clippy, tests on Linux + Windows, WASM build, `buf lint` |
+| UI | C# / [Avalonia](https://avaloniaui.net) on .NET 10 (desktop, WASM later), MVVM with [ReactiveUI](https://www.reactiveui.net) |
+| CI | GitHub Actions. Core: fmt, clippy, tests on Linux + Windows, WASM build, `buf lint`. Client: format, build and tests on Linux + Windows |
 
 The reasons behind these choices are recorded in the [ADRs](docs/adr/README.md).
 
@@ -60,10 +60,11 @@ Layer rules and details: [docs/architecture.md](docs/architecture.md).
 | Path | Content |
 |---|---|
 | `core/` | Rust Core: Cargo workspace, crates under `core/crates/` |
+| `client/` | C# client: Avalonia solution, projects under `client/src/`, mocks under `client/mocks/`, tests under `client/tests/` |
 | `proto/` | Protocol Buffers contract (`logviewer/v1/`) shared by the Core and the client |
 | `docs/` | Specs pointer, architecture summary, [ADRs](docs/adr/README.md) |
 | `samples/` | Synthetic log files for tests and demos ([rules](samples/README.md)) |
-| `.github/` | CI workflow, issue and PR templates |
+| `.github/` | CI workflows, issue and PR templates |
 
 ## Getting started
 
@@ -72,7 +73,7 @@ Layer rules and details: [docs/architecture.md](docs/architecture.md).
 - [rustup](https://rustup.rs). The toolchain (Rust 1.100 with `rustfmt`, `clippy` and the `wasm32-unknown-unknown` target) is pinned in `core/rust-toolchain.toml` and installed automatically on the first `cargo` command in `core/`.
 - [Git](https://git-scm.com).
 - Optional: the [`buf` CLI](https://buf.build/docs/installation) to lint the proto contract.
-- Later: the .NET SDK for the Avalonia client.
+- For the client: the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). `client/global.json` selects it when several SDKs are installed.
 
 ### Clone and build
 
@@ -80,6 +81,8 @@ Layer rules and details: [docs/architecture.md](docs/architecture.md).
 git clone https://github.com/8alex62/LogViewer.git
 cd LogViewer/core
 cargo build --workspace
+cd ../client
+dotnet build
 ```
 
 ### Run
@@ -89,6 +92,16 @@ cd core
 cargo run -p logviewer-server   # desktop sidecar, on 127.0.0.1:50051 (`-- --port <port>` to change it)
 cargo build -p logviewer-wasm --target wasm32-unknown-unknown   # web Core
 ```
+
+```bash
+cd client
+dotnet run --project src/LogViewer.Desktop          # desktop client, an empty window for now
+dotnet run --project mocks/LogViewer.Client.Mocks   # same views on mocks, without the Core
+```
+
+The client does not start the Core yet.
+
+To preview a view in VS Code, install the recommended Avalonia extension, open the `.axaml` file, run **Avalonia: Select Previewer Project** and choose `LogViewer.Client.Mocks`. Bindings are in the code-behind: after changing one, run **Avalonia: Rebuild Project and Restart Previewer**.
 
 ### Check the server by hand
 
@@ -114,7 +127,11 @@ The answer holds `"totalLines": "5"` and the lines 3 and 4. A path that does not
 
 ## Tests and quality checks
 
-Run from `core/`. These are the same commands as the CI, so a green run locally means a green CI:
+These are the same commands as the CI, so a green run locally means a green CI.
+
+### Core
+
+Run from `core/`:
 
 ```bash
 cargo fmt --all -- --check
@@ -128,6 +145,26 @@ Coverage uses [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) (`carg
 Dependencies are checked with [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) (`cargo install cargo-deny`, then `cargo deny check`): RustSec advisories, licenses compatible with Apache-2.0, duplicate crates and sources, as set in `core/deny.toml`. Dependabot opens weekly update PRs against `develop` for Cargo and GitHub Actions.
 
 Test a single crate with `cargo test -p logviewer-infrastructure`. Lint the contract from the repository root with `buf lint`.
+
+### Client
+
+Run from `client/`:
+
+```bash
+dotnet format --verify-no-changes
+dotnet build -c Release -warnaserror
+dotnet test -c Release --no-build
+```
+
+| Tests | What they check |
+|---|---|
+| `LogViewer.Client.Core.Tests` | View models, without a UI |
+| `LogViewer.Client.UI.Tests` | Views, without a screen, on the mocks |
+| `LogViewer.Desktop.Tests` | The real application starts: some versions of the UI packages build together but crash at startup |
+
+`.editorconfig` sets the C# style, and the build refuses code that breaks it: block-scoped namespaces with the `using` directives inside, and `this.` before fields and properties. Assertions are written with [Shouldly](https://docs.shouldly.org). NuGet versions are all set in `client/Directory.Packages.props`.
+
+Avalonia sends anonymous statistics **when the client is built**, never when it runs. Set the environment variable `AVALONIA_TELEMETRY_OPTOUT=1` to turn them off on your machine; the CI does.
 
 ## Contributing
 

@@ -20,7 +20,7 @@ flowchart LR
 ```
 
 - **Core (Rust, `core/`)**: reads, indexes, parses, filters and searches logs.
-- **Client (C# / Avalonia, `client/`)**: MVVM UI, client of the Core. *(not scaffolded yet)*
+- **Client (C# / Avalonia, `client/`)**: MVVM UI, client of the Core.
 
 ## Core: Clean Architecture
 
@@ -49,6 +49,27 @@ flowchart BT
 3. Platform code (file access, `notify`, `web-sys`…) lives only in `logviewer-infrastructure`, behind the `native` or `browser` feature.
 4. Transport code (`tonic`, `prost`, `wasm-bindgen`) lives only in the presentation crates.
 5. Libraries return typed errors (`thiserror`); only binaries may use `anyhow`.
+
+## Client: MVVM
+
+| Project | Responsibility | May depend on |
+|---|---|---|
+| `LogViewer.Client.Core` | View models, models and interfaces | nothing (ReactiveUI and the dependency injection abstractions only) |
+| `LogViewer.Client.Infrastructure` | Implementations of the interfaces, e.g. the gRPC client of the Core *(empty for now)* | `Client.Core` |
+| `LogViewer.Client.UI` | Avalonia views, styles and `App`, shared by desktop and web | `Client.Core` |
+| `LogViewer.Desktop` | Desktop entry point, composition root; later, management of the Core process | all but the mocks |
+| `LogViewer.Client.Mocks` (`client/mocks/`) | Same views and view models, with mocks in place of the services that need the outside. For the XAML previewer and the UI tests, never shipped | `Client.UI`, `Client.Core` |
+
+`LogViewer.Browser`, the web entry point, comes with the web version (v0.5).
+
+### Rules
+
+1. `LogViewer.Client.Core` never depends on Avalonia, so that view models are tested without a UI. A test checks it.
+2. Views only hold display code: state and logic live in the view models.
+3. Views derive from `ReactiveWindow<TViewModel>` or `ReactiveUserControl<TViewModel>`. Bindings are written in the code-behind, inside `WhenActivated`, never in the XAML: the compiler checks them, and they stop with the view.
+4. NuGet versions are set in `client/Directory.Packages.props`, never in a project.
+5. Services are registered with Microsoft.Extensions.DependencyInjection, plugged into Splat, the service locator of ReactiveUI. Classes receive them through their constructor; only `App` and `DesignData` ask Splat for a view model.
+6. Services are mocked, view models are not. A new service that needs the outside comes with its mock in `LogViewer.Client.Mocks`; a new view comes with its view model in `DesignData`, so that it can be previewed.
 
 ## Contract
 

@@ -1,0 +1,105 @@
+name: Client CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+# Cancel superseded runs on the same branch / PR.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Third-party actions are pinned to a full commit SHA (supply-chain safety);
+# the trailing comment gives the release it matches.
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  # Avalonia sends build statistics unless told not to (never at run time).
+  AVALONIA_TELEMETRY_OPTOUT: 1
+
+defaults:
+  run:
+    # The solution and global.json live in client/.
+    working-directory: client
+
+jobs:
+  # Path filtering happens here rather than in `on:` so that the required
+  # "Client CI success" check always reports, even when the client is untouched.
+  changes:
+    name: Detect client changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      client: ${{ steps.filter.outputs.client }}
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            client:
+              - 'client/**'
+              - '.editorconfig'
+              - '.github/workflows/client.yml'
+
+  format:
+    name: dotnet format
+    needs: changes
+    if: needs.changes.outputs.client == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: client/global.json
+      - name: dotnet format --verify-no-changes
+        run: dotnet format LogViewer.slnx --verify-no-changes
+
+  test:
+    name: Build & test (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.client == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # Desktop targets of the specs: Windows and Linux (no macOS build).
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: client/global.json
+      # Also reports the packages with a known vulnerability (NuGet audit).
+      - name: dotnet build
+        run: dotnet build LogViewer.slnx -c Release -warnaserror
+      - name: dotnet test
+        run: dotnet test LogViewer.slnx -c Release --no-build
+
+  # Single stable check to require in the branch rulesets: the jobs above can
+  # evolve (or be skipped by the path filter) without editing the rulesets.
+  ci-success:
+    name: Client CI success
+    if: always()
+    needs: [changes, format, test]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Check all jobs passed or were skipped by the path filter
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo "Client CI passed."
