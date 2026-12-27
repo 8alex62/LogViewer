@@ -18,7 +18,13 @@ logviewer-domain = { path = "crates/logviewer-domain" }
 logviewer-application = { path = "crates/logviewer-application" }
 logviewer-infrastructure = { path = "crates/logviewer-infrastructure", default-features = false }
 
+prost = "0.14"
+prost-types = "0.14"
+protox = "0.10"
 thiserror = "2"
+tonic = "0.14"
+tonic-prost = "0.14"
+tonic-prost-build = "0.14"
 wasm-bindgen = "0.2"
 
 [workspace.lints.rust]
