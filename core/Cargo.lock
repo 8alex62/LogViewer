@@ -450,6 +450,8 @@ dependencies = [
  "prost",
  "prost-types",
  "protox",
+ "thiserror",
+ "tokio",
  "tonic",
  "tonic-prost",
  "tonic-prost-build",
