@@ -168,7 +168,7 @@ dotnet test -c Release --no-build
 | `LogViewer.Client.UI.Tests` | Views, without a screen, on the mocks |
 | `LogViewer.Desktop.Tests` | The real application starts (some versions of the UI packages build together but crash at startup), and its logs |
 
-`.editorconfig` sets the C# style, and the build refuses code that breaks it: block-scoped namespaces with the `using` directives inside, and `this.` before fields and properties. Assertions are written with [Shouldly](https://docs.shouldly.org). NuGet versions are all set in `client/Directory.Packages.props`.
+`.editorconfig` sets the C# style, and the build refuses code that breaks it: block-scoped namespaces with the `using` directives inside, `this.` before fields and properties, and explicit types instead of `var`. Assertions are written with [Shouldly](https://docs.shouldly.org). NuGet versions are all set in `client/Directory.Packages.props`.
 
 Avalonia sends anonymous statistics **when the client is built**, never when it runs. Set the environment variable `AVALONIA_TELEMETRY_OPTOUT=1` to turn them off on your machine; the CI does.
 

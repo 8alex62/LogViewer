@@ -20,12 +20,12 @@ namespace LogViewer.Desktop.Tests
         [InlineData("second")]
         public void EverySourceReachesNLog(string startup)
         {
-            var memory = new MemoryTarget("memory") { Layout = "${level} ${logger} ${message}" };
-            var configuration = new LoggingConfiguration();
+            MemoryTarget memory = new("memory") { Layout = "${level} ${logger} ${message}" };
+            LoggingConfiguration configuration = new();
             configuration.AddRuleForAllLevels(memory);
             LogManager.Configuration = configuration;
 
-            var logger = AppLocator.GetService<ILogger<NLogSetupTests>>().ShouldNotBeNull();
+            ILogger<NLogSetupTests> logger = AppLocator.GetService<ILogger<NLogSetupTests>>().ShouldNotBeNull();
             LogTrace(logger, startup);
             this.Log().Info($"{startup} from Splat");
             Avalonia.Logging.Logger.TryGet(LogEventLevel.Error, "Test").ShouldNotBeNull().Log(this, $"{startup} from Avalonia");
@@ -68,7 +68,7 @@ namespace LogViewer.Desktop.Tests
         [Fact]
         public void AFullFileIsKeptOnce()
         {
-            foreach (var content in new[] { "oldest", "previous" })
+            foreach (string content in new[] { "oldest", "previous" })
             {
                 File.WriteAllText(Path.Combine(this.directory.FullName, "info.log"), content.PadRight(6 * 1024 * 1024));
                 this.LogOncePerLevel("LogViewer.Desktop.Program", debug: false);
@@ -82,8 +82,8 @@ namespace LogViewer.Desktop.Tests
         [Fact]
         public void TwoRunningApplicationsShareTheFiles()
         {
-            using var first = this.CreateFactory(debug: false);
-            using var second = this.CreateFactory(debug: false);
+            using LogFactory first = this.CreateFactory(debug: false);
+            using LogFactory second = this.CreateFactory(debug: false);
 
             first.GetLogger("LogViewer.First").Info("one");
             second.GetLogger("LogViewer.Second").Info("two");
@@ -99,15 +99,15 @@ namespace LogViewer.Desktop.Tests
 
         private LogFactory CreateFactory(bool debug)
         {
-            var factory = new LogFactory { ThrowConfigExceptions = true };
+            LogFactory factory = new() { ThrowConfigExceptions = true };
             factory.Configuration = NLogSetup.CreateConfiguration(this.directory.FullName, debug);
             return factory;
         }
 
         private void LogOncePerLevel(string logger, bool debug)
         {
-            using var factory = this.CreateFactory(debug);
-            foreach (var level in NLog.LogLevel.AllLoggingLevels)
+            using LogFactory factory = this.CreateFactory(debug);
+            foreach (NLog.LogLevel level in NLog.LogLevel.AllLoggingLevels)
             {
                 factory.GetLogger(logger).Log(level, $"message of {level}");
             }

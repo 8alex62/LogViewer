@@ -25,12 +25,12 @@ namespace LogViewer.Desktop
         /// <param name="debug">Keeps everything. Otherwise, our code starts at Info and the libraries at Warn.</param>
         public static LoggingConfiguration CreateConfiguration(string directory, bool debug)
         {
-            var console = new ConsoleTarget("console")
+            ConsoleTarget console = new("console")
             {
                 Layout = "${time} ${level:uppercase=true:padding=-5} ${logger:shortName=true} ${message} ${exception:format=tostring}",
             };
-            var file = Path.Combine(directory, "${level:lowercase=true}.log");
-            var files = new FileTarget("files")
+            string file = Path.Combine(directory, "${level:lowercase=true}.log");
+            FileTarget files = new("files")
             {
                 FileName = file,
                 Layout = "${longdate} ${logger} ${message} ${exception:format=tostring}",
@@ -39,9 +39,9 @@ namespace LogViewer.Desktop
                 ArchiveFileName = file, // A full info.log becomes info_01.log. Without it, NLog deletes the full file.
                 MaxArchiveFiles = 1,
             };
-            var both = new SplitGroupTarget("both", console, files);
+            SplitGroupTarget both = new("both", console, files);
 
-            var configuration = new LoggingConfiguration();
+            LoggingConfiguration configuration = new();
             configuration.AddRule(debug ? LogLevel.Trace : LogLevel.Info, LogLevel.Fatal, both, "LogViewer.*", final: true);
             configuration.AddRule(debug ? LogLevel.Trace : LogLevel.Warn, LogLevel.Fatal, both);
             return configuration;
