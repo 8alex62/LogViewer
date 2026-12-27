@@ -13,12 +13,22 @@ name = "logviewer-server"
 path = "src/main.rs"
 
 # Presentation (desktop): composition root, depends on every layer with the
-# `native` reader. tokio, tonic, prost and the build.rs generating code from
-# /proto arrive with the US "Serve file lines over gRPC".
+# `native` reader. tokio arrives with the server itself.
 [dependencies]
 logviewer-domain.workspace = true
 logviewer-application.workspace = true
 logviewer-infrastructure = { workspace = true, features = ["native"] }
+
+prost.workspace = true
+prost-types.workspace = true
+tonic.workspace = true
+tonic-prost.workspace = true
+
+# build.rs generates the gRPC code from /proto. protox is a protobuf compiler
+# written in Rust: no `protoc` to install, locally or in the CI.
+[build-dependencies]
+protox.workspace = true
+tonic-prost-build.workspace = true
 
 [lints]
 workspace = true
