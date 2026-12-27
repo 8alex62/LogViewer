@@ -17,3 +17,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Core: native file reader with positional reads and typed errors (file not found, permission denied), see [ADR 0008](docs/adr/0008-positional-reads-over-mmap.md).
 - Server: `logviewer-server` serves `OpenFile` and `GetLines` over gRPC, on `127.0.0.1` only, with a configurable port (`--port`, 50051 by default, 0 for a free port).
 - Server: one gRPC status code per Core error, and pages of 1,000 lines at most.
+- Client: Avalonia desktop application on .NET 10, split in MVVM projects (`LogViewer.Client.Core`, `.Client.Infrastructure`, `.Client.UI`, `LogViewer.Desktop`), which opens an empty main window.
+- Client: `LogViewer.Client.Mocks`, the same views on mocks, for the XAML preview in VS Code and the UI tests.
+- CI for the client: format, build and tests on Linux and Windows, weekly Dependabot updates for NuGet.
