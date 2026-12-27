@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Dependency checks in CI with `cargo-deny` (advisories, licenses, duplicate crates, sources) and weekly Dependabot updates for Cargo and GitHub Actions.
 - README with goals, tech stack, architecture, setup, run and test commands; `CONTRIBUTING.md` with the branch model, commit conventions and PR checklist.
 - Core: open a plain text file and read its lines by range (`open_file`, `get_lines`), with LF and CRLF line endings, empty files and a missing trailing newline.
+- Core: a line longer than 64 KiB is cut and flagged as `truncated`, also in the gRPC contract, and a page holds 1 MiB of text at most, so that a file without line breaks cannot fill the memory.
 - Core: native file reader with positional reads and typed errors (file not found, permission denied), see [ADR 0008](docs/adr/0008-positional-reads-over-mmap.md).
 - Server: `logviewer-server` serves `OpenFile` and `GetLines` over gRPC, on `127.0.0.1` only, with a configurable port (`--port`, 50051 by default, 0 for a free port).
 - Server: one gRPC status code per Core error, and pages of 1,000 lines at most.

@@ -63,12 +63,14 @@ message FileHandle {
 message LogEntry {
   // Zero-based index of the first line of the entry.
   uint64 line_number = 1;
-  // Raw text, without the line terminator.
+  // Raw text, without the line terminator. At most 64 KiB, see `truncated`.
   string raw = 2;
   LogLevel level = 3;
   google.protobuf.Timestamp timestamp = 4;
   string source = 5;
   string message = 6;
+  // Whether `raw` is only the start of the entry, cut because it was too long.
+  bool truncated = 7;
 }
 
 // Criteria applied before entries are returned. An empty filter keeps all.
@@ -115,7 +117,9 @@ message GetLinesRequest {
   // Index of the first line of the page.
   uint64 offset = 2;
   // Maximum number of lines to return. The page may be shorter: at the end of
-  // the file, or when `count` is above the limit of the server.
+  // the file, when `count` is above the limit of the server, or when the lines
+  // are long. Before the end of the file, it always holds at least one line: the
+  // next page starts after the last line received.
   uint32 count = 3;
   Filter filter = 4;
 }

@@ -25,6 +25,9 @@ pub trait LogSource {
 }
 
 /// Turns the raw text of an entry into a structured [`LogEntry`].
+///
+/// A parser only sees the text it is given: it leaves `truncated` to `false`,
+/// and the use case that cut the text sets it.
 pub trait LogParser {
     fn parse(&self, line_number: u64, raw: &str) -> LogEntry;
 }

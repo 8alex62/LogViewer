@@ -123,6 +123,7 @@ mod tests {
             LogEntry {
                 line_number,
                 raw: raw.to_owned(),
+                truncated: false,
                 level: None,
             }
         }

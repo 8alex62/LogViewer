@@ -10,6 +10,7 @@ impl LogParser for PlainTextParser {
         LogEntry {
             line_number,
             raw: raw.to_owned(),
+            truncated: false,
             level: None,
         }
     }
@@ -30,6 +31,7 @@ mod tests {
         let expected = LogEntry {
             line_number: 7,
             raw: "hello world".to_owned(),
+            truncated: false,
             level: None,
         };
         assert_eq!(PlainTextParser.parse(7, "hello world"), expected);

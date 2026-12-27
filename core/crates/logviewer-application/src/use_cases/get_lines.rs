@@ -4,12 +4,24 @@ use logviewer_domain::LogEntry;
 
 use crate::ports::{LineIndexer, LogParser, LogSource, SourceError};
 
+/// Longest text returned for a line, in bytes of UTF-8. The content of a file is
+/// untrusted: without a limit, a file without any `\n` would fill the memory.
+pub const MAX_LINE_BYTES: usize = 64 * 1024;
+
+/// Longest text returned for a page, all lines together, in bytes of UTF-8.
+pub const MAX_PAGE_BYTES: usize = 1024 * 1024;
+
+// A page always has room for one line, so that a client reading page after page
+// never gets an empty one before the end of the file.
+const _: () = assert!(MAX_LINE_BYTES <= MAX_PAGE_BYTES);
+
 /// A page of entries and the total number of lines of the file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LinesPage {
     /// Number of lines of the whole file, not of the page.
     pub total_lines: u64,
-    /// Entries of the requested range, in file order.
+    /// Entries of the requested range, in file order. There may be fewer than
+    /// requested, see [`get_lines`].
     pub entries: Vec<LogEntry>,
 }
 
@@ -24,8 +36,11 @@ pub enum GetLinesError {
 
 /// Returns the entries of the lines `[start, start + count)`.
 ///
-/// The page is cut at the end of the file. `start` equal to the line count
-/// returns an empty page; a larger `start` is an error.
+/// The page is cut at the end of the file, or before the line that would make it
+/// longer than [`MAX_PAGE_BYTES`]. `start` equal to the line count returns an
+/// empty page; a larger `start` is an error.
+///
+/// A line longer than [`MAX_LINE_BYTES`] is cut, and its entry is `truncated`.
 pub fn get_lines(
     source: &dyn LogSource,
     index: &dyn LineIndexer,
@@ -40,14 +55,20 @@ pub fn get_lines(
 
     let end = start.saturating_add(u64::from(count)).min(total);
     let mut entries = Vec::new();
+    let mut page_bytes = 0;
     for line in start..end {
         let Some(range) = index.locate(source, line)? else {
             break;
         };
-        let bytes = read_range(source, range)?;
-        let text = String::from_utf8_lossy(&bytes);
-        let text = text.strip_suffix('\r').unwrap_or(&text);
-        entries.push(parser.parse(line, text));
+        let (text, truncated) = read_text(source, &range)?;
+        page_bytes += text.len();
+        if page_bytes > MAX_PAGE_BYTES {
+            break;
+        }
+        entries.push(LogEntry {
+            truncated,
+            ..parser.parse(line, &text)
+        });
     }
 
     Ok(LinesPage {
@@ -56,16 +77,37 @@ pub fn get_lines(
     })
 }
 
-/// Reads every byte of `range`, looping because `read_at` may return less.
-fn read_range(source: &dyn LogSource, range: Range<u64>) -> Result<Vec<u8>, SourceError> {
-    let len = usize::try_from(range.end - range.start)
-        .map_err(|_| SourceError::Io("line too long for this platform".to_owned()))?;
+/// Reads the text of a line without its `\r`, and tells whether it was cut to
+/// [`MAX_LINE_BYTES`].
+fn read_text(source: &dyn LogSource, line: &Range<u64>) -> Result<(String, bool), SourceError> {
+    let line_len = usize::try_from(line.end - line.start).unwrap_or(usize::MAX);
+    // One byte over the limit is enough to know that the line is too long, and to
+    // reach the `\r` of a line that just fits.
+    let read_len = line_len.min(MAX_LINE_BYTES + 1);
 
+    let bytes = read_up_to(source, line.start, read_len)?;
+    let mut text = String::from_utf8_lossy(&bytes).into_owned();
+    if read_len == line_len && text.ends_with('\r') {
+        text.pop();
+    }
+
+    // Checked on the text and not on the bytes read: an invalid byte takes one
+    // byte in the file, but three once replaced by U+FFFD.
+    let truncated = text.len() > MAX_LINE_BYTES;
+    if truncated {
+        text.truncate(text.floor_char_boundary(MAX_LINE_BYTES));
+    }
+    Ok((text, truncated))
+}
+
+/// Reads `len` bytes from `offset`, or fewer at the end of the source. Loops
+/// because `read_at` may return less than asked.
+fn read_up_to(source: &dyn LogSource, offset: u64, len: usize) -> Result<Vec<u8>, SourceError> {
     let mut buf = vec![0u8; len];
     let mut filled = 0;
 
     while filled < len {
-        let n = source.read_at(range.start + filled as u64, &mut buf[filled..])?;
+        let n = source.read_at(offset + filled as u64, &mut buf[filled..])?;
         if n == 0 {
             break;
         }
@@ -82,7 +124,7 @@ mod tests {
 
     use logviewer_domain::LogEntry;
 
-    use super::{GetLinesError, get_lines};
+    use super::{GetLinesError, MAX_LINE_BYTES, MAX_PAGE_BYTES, get_lines};
     use crate::ports::{LineIndexer, LogParser, LogSource, SourceError};
 
     // ---------- test doubles (the application cannot use the infrastructure) ----------
@@ -121,6 +163,20 @@ mod tests {
 
         fn read_at(&self, _offset: u64, _buf: &mut [u8]) -> Result<usize, SourceError> {
             Err(SourceError::Io("disk unplugged".to_owned()))
+        }
+    }
+
+    /// A source that never ends, made of a single line of `x`.
+    struct EndlessSource;
+
+    impl LogSource for EndlessSource {
+        fn len(&self) -> u64 {
+            u64::MAX
+        }
+
+        fn read_at(&self, _offset: u64, buf: &mut [u8]) -> Result<usize, SourceError> {
+            buf.fill(b'x');
+            Ok(buf.len())
         }
     }
 
@@ -172,6 +228,7 @@ mod tests {
             LogEntry {
                 line_number,
                 raw: raw.to_owned(),
+                truncated: false,
                 level: None,
             }
         }
@@ -194,6 +251,13 @@ mod tests {
             count,
         )?;
         Ok(page.entries.into_iter().map(|e| e.raw).collect())
+    }
+
+    /// Runs `get_lines` on the first line of `bytes` and returns the length of its
+    /// text and whether it was cut.
+    fn first_line(bytes: &[u8]) -> Result<(usize, bool), GetLinesError> {
+        let page = get_lines(&source_of(bytes), &FakeIndex::of(bytes), &EchoParser, 0, 1)?;
+        Ok((page.entries[0].raw.len(), page.entries[0].truncated))
     }
 
     const FILE: &[u8] = b"zero\none\ntwo\nthree\nfour\n";
@@ -294,6 +358,81 @@ mod tests {
     #[test]
     fn invalid_utf8_is_replaced_not_an_error() -> Result<(), GetLinesError> {
         assert_eq!(texts(b"caf\xE9\nok", 0, 10)?, ["caf\u{FFFD}", "ok"]);
+        Ok(())
+    }
+
+    // ---------- long lines ----------
+
+    #[test]
+    fn line_that_just_fits_is_returned_whole() -> Result<(), GetLinesError> {
+        let line = "x".repeat(MAX_LINE_BYTES);
+        for end in ["", "\n", "\r\n"] {
+            let file = format!("{line}{end}");
+            assert_eq!(
+                first_line(file.as_bytes())?,
+                (MAX_LINE_BYTES, false),
+                "line ending {end:?}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn longer_line_is_cut_and_flagged() -> Result<(), GetLinesError> {
+        let line = "x".repeat(MAX_LINE_BYTES + 1);
+        assert_eq!(first_line(line.as_bytes())?, (MAX_LINE_BYTES, true));
+        Ok(())
+    }
+
+    #[test]
+    fn cr_in_the_middle_of_a_long_line_is_not_its_end() -> Result<(), GetLinesError> {
+        let line = format!("{}\rtail\r\n", "x".repeat(MAX_LINE_BYTES));
+        assert_eq!(first_line(line.as_bytes())?, (MAX_LINE_BYTES, true));
+        Ok(())
+    }
+
+    #[test]
+    fn line_is_never_cut_in_the_middle_of_a_character() -> Result<(), GetLinesError> {
+        let start = "x".repeat(MAX_LINE_BYTES - 1);
+        let file = format!("{start}✅ tail");
+        assert_eq!(texts(file.as_bytes(), 0, 1)?, [start]);
+        Ok(())
+    }
+
+    #[test]
+    fn limit_applies_to_the_text_not_to_the_bytes_of_the_file() -> Result<(), GetLinesError> {
+        // Each invalid byte becomes U+FFFD, three bytes long.
+        let (len, truncated) = first_line(&vec![0xFF; MAX_LINE_BYTES])?;
+        assert!(len <= MAX_LINE_BYTES, "got {len} bytes");
+        assert!(truncated);
+        Ok(())
+    }
+
+    #[test]
+    fn line_after_a_long_one_is_untouched() -> Result<(), GetLinesError> {
+        let file = format!("{}\nnext\n", "x".repeat(MAX_LINE_BYTES * 2));
+        let bytes = file.as_bytes();
+        let page = get_lines(&source_of(bytes), &FakeIndex::of(bytes), &EchoParser, 0, 2)?;
+        assert_eq!(page.entries[1].raw, "next");
+        assert!(!page.entries[1].truncated);
+        Ok(())
+    }
+
+    #[test]
+    fn only_the_start_of_a_huge_line_is_read() -> Result<(), GetLinesError> {
+        let index = FakeIndex(std::iter::once(0..u64::MAX).collect());
+        let page = get_lines(&EndlessSource, &index, &EchoParser, 0, 1)?;
+        assert_eq!(page.entries[0].raw.len(), MAX_LINE_BYTES);
+        assert!(page.entries[0].truncated);
+        Ok(())
+    }
+
+    #[test]
+    fn page_stops_before_its_size_limit_and_the_next_one_goes_on() -> Result<(), GetLinesError> {
+        let lines_per_page = MAX_PAGE_BYTES / MAX_LINE_BYTES;
+        let file = format!("{}\n", "x".repeat(MAX_LINE_BYTES)).repeat(lines_per_page + 2);
+        assert_eq!(texts(file.as_bytes(), 0, 100)?.len(), lines_per_page);
+        assert_eq!(texts(file.as_bytes(), lines_per_page as u64, 100)?.len(), 2);
         Ok(())
     }
 
