@@ -20,4 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Client: Avalonia desktop application on .NET 10, split in MVVM projects (`LogViewer.Client.Core`, `.Client.Infrastructure`, `.Client.UI`, `LogViewer.Desktop`), which opens an empty main window.
 - Client: `LogViewer.Client.Mocks`, the same views on mocks, for the XAML preview in VS Code and the UI tests.
 - Client: the desktop application logs with NLog to the console and to one file per level, from `Info`, or everything with `--debug`.
+- Server: every request needs a token, read on the standard input at startup, and the server stops when this input closes.
+- Client: the desktop application starts the Core on a free port with a new token, tells when it is not running, and never leaves it behind.
+- `AGENTS.md`: where each file goes and the C# rules, for people and AI agents.
 - CI for the client: format, build and tests on Linux and Windows, weekly Dependabot updates for NuGet.

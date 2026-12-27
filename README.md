@@ -89,17 +89,17 @@ dotnet build
 
 ```bash
 cd core
-cargo run -p logviewer-server   # desktop sidecar, on 127.0.0.1:50051 (`-- --port <port>` to change it)
+cargo build -p logviewer-server   # desktop sidecar, started by the client
 cargo build -p logviewer-wasm --target wasm32-unknown-unknown   # web Core
 ```
 
 ```bash
 cd client
-dotnet run --project src/LogViewer.Desktop          # desktop client, an empty window for now
+dotnet run --project src/LogViewer.Desktop          # desktop client and its Core, an empty window for now
 dotnet run --project mocks/LogViewer.Client.Mocks   # same views on mocks, without the Core
 ```
 
-The client does not start the Core yet.
+The desktop client starts the Core, on a free port with a new token, and stops it when it closes. The build of the client copies the Core that Cargo built (`core/target/debug`, or `release` with `-c Release`): after a change in the Core, run `cargo build` before `dotnet run`. Without it, the window tells that the Core is not running.
 
 The desktop client writes its own logs to the console and to one file per level (`info.log`, `warn.log`, `error.log`…), in `%LOCALAPPDATA%\LogViewer\logs` on Windows and `~/.local/share/LogViewer/logs` on Linux. A file that reaches 5 MiB becomes `info_01.log`, and only one old file is kept per level. Add `--debug` to get the debug and trace logs too:
 
@@ -114,22 +114,24 @@ To preview a view in VS Code, install the recommended Avalonia extension, open t
 Install [`grpcurl`](https://github.com/fullstorydev/grpcurl) (`winget install fullstorydev.grpcurl` on Windows) and run everything from `core/`. Start the server in a first terminal:
 
 ```bash
-cargo run -p logviewer-server -- --port 50051
+cargo run -p logviewer-server -- --port 50051   # 50051 is also the default port
 ```
+
+The server first waits for its token: type `test`, then Enter. It stops when its input closes, or with Ctrl+C.
 
 In a second one, open a sample. A relative path starts from the folder of the server:
 
 ```bash
-grpcurl -plaintext -import-path ../proto -proto logviewer/v1/logviewer.proto -d '{"path": "../samples/plain/simple-lf.log"}' 127.0.0.1:50051 logviewer.v1.LogViewerService/OpenFile
+grpcurl -plaintext -H 'authorization: Bearer test' -import-path ../proto -proto logviewer/v1/logviewer.proto -d '{"path": "../samples/plain/simple-lf.log"}' 127.0.0.1:50051 logviewer.v1.LogViewerService/OpenFile
 ```
 
 Then read its last lines, with the `id` of the previous answer (`0` for the first file):
 
 ```bash
-grpcurl -plaintext -import-path ../proto -proto logviewer/v1/logviewer.proto -d '{"file_id": "0", "offset": 3, "count": 10}' 127.0.0.1:50051 logviewer.v1.LogViewerService/GetLines
+grpcurl -plaintext -H 'authorization: Bearer test' -import-path ../proto -proto logviewer/v1/logviewer.proto -d '{"file_id": "0", "offset": 3, "count": 10}' 127.0.0.1:50051 logviewer.v1.LogViewerService/GetLines
 ```
 
-The answer holds `"totalLines": "5"` and the lines 3 and 4. A path that does not exist answers `NotFound`.
+The answer holds `"totalLines": "5"` and the lines 3 and 4. A path that does not exist answers `NotFound`, and a request without the token `Unauthenticated`.
 
 ## Tests and quality checks
 
@@ -154,7 +156,7 @@ Test a single crate with `cargo test -p logviewer-infrastructure`. Lint the cont
 
 ### Client
 
-Run from `client/`:
+Some tests start the real Core: build it first, in `core/`, with `cargo build -p logviewer-server --release`. Then run from `client/`:
 
 ```bash
 dotnet format --verify-no-changes
@@ -166,7 +168,7 @@ dotnet test -c Release --no-build
 |---|---|
 | `LogViewer.Client.Core.Tests` | View models, without a UI |
 | `LogViewer.Client.UI.Tests` | Views, without a screen, on the mocks |
-| `LogViewer.Desktop.Tests` | The real application starts (some versions of the UI packages build together but crash at startup), and its logs |
+| `LogViewer.Desktop.Tests` | The real application starts (some versions of the UI packages build together but crash at startup), its logs, and the life of the Core: normal exit, application or Core killed, missing Core, wrong token |
 
 `.editorconfig` sets the C# style, and the build refuses code that breaks it: block-scoped namespaces with the `using` directives inside, `this.` before fields and properties, and explicit types instead of `var`. Assertions are written with [Shouldly](https://docs.shouldly.org). NuGet versions are all set in `client/Directory.Packages.props`.
 

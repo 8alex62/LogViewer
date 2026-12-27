@@ -1,8 +1,12 @@
 namespace LogViewer.Client.Mocks
 {
     using Avalonia;
-    using LogViewer.Client.Core;
+    using LogViewer.Client.Core.DependencyInjection;
+    using LogViewer.Client.Core.Services;
+    using LogViewer.Client.Core.States;
+    using LogViewer.Client.Mocks.Services;
     using LogViewer.Client.UI;
+    using Microsoft.Extensions.DependencyInjection;
     using ReactiveUI.Avalonia.Splat;
 
     public static class Program
@@ -19,6 +23,8 @@ namespace LogViewer.Client.Mocks
                 .UsePlatformDetect()
                 .WithInterFont()
                 .LogToTrace()
-                .UseReactiveUIWithMicrosoftDependencyResolver(services => services.AddViewModels());
+                .UseReactiveUIWithMicrosoftDependencyResolver(services => services
+                    .AddViewModels()
+                    .AddSingleton<ICoreStatus>(new MockCoreStatus(CoreState.Ready)));
     }
 }

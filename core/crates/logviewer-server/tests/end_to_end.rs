@@ -1,11 +1,13 @@
 //! Starts the real server and talks to it over gRPC, like the desktop UI will.
 
 use std::error::Error;
-use std::io::{self, BufRead, BufReader};
+use std::io::{self, BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
 
-use tonic::Code;
+use tonic::service::interceptor::InterceptedService;
 use tonic::transport::Channel;
+use tonic::{Code, Request, Status};
 
 use proto::log_viewer_service_client::LogViewerServiceClient;
 use proto::{GetLinesRequest, LogFormat, OpenFileRequest};
@@ -21,21 +23,38 @@ const SAMPLE: &str = concat!(
     "/../../../samples/plain/simple-lf.log"
 );
 
+const TOKEN: &str = "token-of-the-tests";
+
+/// A client that sends a token with every request.
+type Client = LogViewerServiceClient<
+    InterceptedService<Channel, Box<dyn FnMut(Request<()>) -> Result<Request<()>, Status> + Send>>,
+>;
+
 /// A running server, killed when the test ends, even if it fails.
 struct RunningServer(Child);
 
 impl RunningServer {
     /// Starts the server on a free port.
     fn start() -> io::Result<Self> {
-        Command::new(env!("CARGO_BIN_EXE_logviewer-server"))
+        let mut server = Command::new(env!("CARGO_BIN_EXE_logviewer-server"))
             .args(["--port", "0"])
+            .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
-            .map(Self)
+            .map(Self)?;
+        if let Some(stdin) = &mut server.0.stdin {
+            writeln!(stdin, "{TOKEN}")?;
+        }
+        Ok(server)
     }
 
     /// Waits until the server listens, then connects a client to it.
-    async fn connect(&mut self) -> Result<LogViewerServiceClient<Channel>, Box<dyn Error>> {
+    async fn connect(&mut self) -> Result<Client, Box<dyn Error>> {
+        self.connect_with(Some(TOKEN)).await
+    }
+
+    /// Same as `connect`, with another token or none.
+    async fn connect_with(&mut self, token: Option<&str>) -> Result<Client, Box<dyn Error>> {
         let stdout = self.0.stdout.take().ok_or("already connected")?;
         let mut line = String::new();
         BufReader::new(stdout).read_line(&mut line)?;
@@ -43,7 +62,33 @@ impl RunningServer {
             .trim_end()
             .strip_prefix("logviewer-server listening on ")
             .ok_or_else(|| format!("unexpected output: {line:?}"))?;
-        Ok(LogViewerServiceClient::connect(format!("http://{address}")).await?)
+        let channel = Channel::from_shared(format!("http://{address}"))?
+            .connect()
+            .await?;
+        let authorization = token
+            .map(|token| format!("Bearer {token}").parse())
+            .transpose()?;
+        Ok(LogViewerServiceClient::with_interceptor(
+            channel,
+            Box::new(move |mut request| {
+                if let Some(value) = authorization.clone() {
+                    request.metadata_mut().insert("authorization", value);
+                }
+                Ok(request)
+            }),
+        ))
+    }
+
+    /// Waits until the server stops by itself.
+    fn wait_for_exit(&mut self) -> Result<bool, Box<dyn Error>> {
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(10) {
+            if let Some(status) = self.0.try_wait()? {
+                return Ok(status.success());
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        Err("the server still runs".into())
     }
 }
 
@@ -135,5 +180,47 @@ async fn missing_file_is_not_found() -> Result<(), Box<dyn Error>> {
     };
     let result = client.open_file(request).await;
     assert!(matches!(result, Err(status) if status.code() == Code::NotFound));
+    Ok(())
+}
+
+#[tokio::test]
+async fn requests_without_the_token_are_refused() -> Result<(), Box<dyn Error>> {
+    for token in [None, Some("wrong")] {
+        let mut server = RunningServer::start()?;
+        let mut client = server.connect_with(token).await?;
+
+        let request = OpenFileRequest {
+            path: SAMPLE.to_owned(),
+        };
+        let opened = client.open_file(request).await;
+        assert!(matches!(opened, Err(status) if status.code() == Code::Unauthenticated));
+
+        let lines = client.get_lines(GetLinesRequest::default()).await;
+        assert!(matches!(lines, Err(status) if status.code() == Code::Unauthenticated));
+    }
+    Ok(())
+}
+
+// The system closes the standard input when the UI ends, even if it crashes.
+#[tokio::test]
+async fn stops_when_the_standard_input_closes() -> Result<(), Box<dyn Error>> {
+    let mut server = RunningServer::start()?;
+    let _client = server.connect().await?;
+
+    drop(server.0.stdin.take());
+
+    assert!(server.wait_for_exit()?);
+    Ok(())
+}
+
+#[test]
+fn does_not_start_without_a_token() -> Result<(), Box<dyn Error>> {
+    let output = Command::new(env!("CARGO_BIN_EXE_logviewer-server"))
+        .args(["--port", "0"])
+        .stdin(Stdio::null())
+        .output()?;
+
+    assert!(!output.status.success());
+    assert_eq!(String::from_utf8(output.stdout)?, "");
     Ok(())
 }

@@ -21,6 +21,7 @@ logviewer-infrastructure = { workspace = true, features = ["native"] }
 
 prost.workspace = true
 prost-types.workspace = true
+subtle.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "sync"] }
 tonic.workspace = true

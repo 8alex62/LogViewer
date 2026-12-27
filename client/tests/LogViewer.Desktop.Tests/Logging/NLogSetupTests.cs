@@ -1,7 +1,8 @@
-namespace LogViewer.Desktop.Tests
+namespace LogViewer.Desktop.Tests.Logging
 {
     using Avalonia.Headless.XUnit;
     using Avalonia.Logging;
+    using LogViewer.Desktop.Logging;
     using Microsoft.Extensions.Logging;
     using NLog;
     using NLog.Config;
@@ -31,8 +32,8 @@ namespace LogViewer.Desktop.Tests
             Avalonia.Logging.Logger.TryGet(LogEventLevel.Error, "Test").ShouldNotBeNull().Log(this, $"{startup} from Avalonia");
 
             memory.Logs.Count.ShouldBe(3);
-            memory.Logs[0].ShouldBe($"Trace LogViewer.Desktop.Tests.NLogSetupTests {startup} from ILogger");
-            memory.Logs[1].ShouldBe($"Info LogViewer.Desktop.Tests.NLogSetupTests {startup} from Splat");
+            memory.Logs[0].ShouldBe($"Trace {typeof(NLogSetupTests).FullName} {startup} from ILogger");
+            memory.Logs[1].ShouldBe($"Info {typeof(NLogSetupTests).FullName} {startup} from Splat");
             memory.Logs[2].ShouldStartWith($"Warn Avalonia [Test] {startup} from Avalonia");
         }
 

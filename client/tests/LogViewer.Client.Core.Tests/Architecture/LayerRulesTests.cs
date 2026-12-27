@@ -1,4 +1,4 @@
-namespace LogViewer.Client.Core.Tests
+namespace LogViewer.Client.Core.Tests.Architecture
 {
     using System.Reflection;
     using LogViewer.Client.Core.ViewModels;

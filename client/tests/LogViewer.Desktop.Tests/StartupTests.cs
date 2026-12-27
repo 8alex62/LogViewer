@@ -8,13 +8,15 @@ namespace LogViewer.Desktop.Tests
     using Avalonia.Threading;
     using LogViewer.Client.Core.ViewModels;
     using LogViewer.Client.UI.Views;
+    using LogViewer.Desktop.Processes;
+    using Microsoft.Extensions.Logging.Abstractions;
     using Splat;
 
-    /// <summary>The real configuration of the application, without a screen.</summary>
+    /// <summary>The real configuration of the application, without a screen. The Core is not started.</summary>
     public static class HeadlessApp
     {
         public static AppBuilder BuildAvaloniaApp() =>
-            Program.BuildAvaloniaApp().UseHeadless(new AvaloniaHeadlessPlatformOptions());
+            Program.BuildAvaloniaApp(new CoreProcess(CoreProcess.DefaultPath, NullLogger<CoreProcess>.Instance)).UseHeadless(new AvaloniaHeadlessPlatformOptions());
     }
 
     public class StartupTests
