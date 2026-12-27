@@ -19,4 +19,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Server: one gRPC status code per Core error, and pages of 1,000 lines at most.
 - Client: Avalonia desktop application on .NET 10, split in MVVM projects (`LogViewer.Client.Core`, `.Client.Infrastructure`, `.Client.UI`, `LogViewer.Desktop`), which opens an empty main window.
 - Client: `LogViewer.Client.Mocks`, the same views on mocks, for the XAML preview in VS Code and the UI tests.
+- Client: the desktop application logs with NLog to the console and to one file per level, from `Info`, or everything with `--debug`.
 - CI for the client: format, build and tests on Linux and Windows, weekly Dependabot updates for NuGet.
