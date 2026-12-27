@@ -1,4 +1,7 @@
-//! Command-line configuration passed by the desktop UI (port, shared token).
+//! Command-line configuration passed by the desktop UI.
+//!
+//! The shared token is not an argument: other users of the machine can often
+//! read the arguments of a process.
 
 use std::net::{Ipv4Addr, SocketAddr};
 
