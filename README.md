@@ -6,7 +6,7 @@
 
 A fast, privacy-first viewer for large log files, on desktop (Windows, Linux) and in the browser.
 
-> **Status:** early development (Sprint 1, *Core foundations*). The Rust Core is scaffolded as a walking skeleton; reading files, gRPC and the UI come with the next stories.
+> **Status:** early development (Sprint 2, *Desktop walking skeleton*). The Core opens plain text files and serves their lines over gRPC; the desktop UI comes with the next stories.
 
 ## Goals
 
@@ -86,9 +86,31 @@ cargo build --workspace
 
 ```bash
 cd core
-cargo run -p logviewer-server   # desktop sidecar (prints its version for now)
+cargo run -p logviewer-server   # desktop sidecar, on 127.0.0.1:50051 (`-- --port <port>` to change it)
 cargo build -p logviewer-wasm --target wasm32-unknown-unknown   # web Core
 ```
+
+### Check the server by hand
+
+Install [`grpcurl`](https://github.com/fullstorydev/grpcurl) (`winget install fullstorydev.grpcurl` on Windows) and run everything from `core/`. Start the server in a first terminal:
+
+```bash
+cargo run -p logviewer-server -- --port 50051
+```
+
+In a second one, open a sample. A relative path starts from the folder of the server:
+
+```bash
+grpcurl -plaintext -import-path ../proto -proto logviewer/v1/logviewer.proto -d '{"path": "../samples/plain/simple-lf.log"}' 127.0.0.1:50051 logviewer.v1.LogViewerService/OpenFile
+```
+
+Then read its last lines, with the `id` of the previous answer (`0` for the first file):
+
+```bash
+grpcurl -plaintext -import-path ../proto -proto logviewer/v1/logviewer.proto -d '{"file_id": "0", "offset": 3, "count": 10}' 127.0.0.1:50051 logviewer.v1.LogViewerService/GetLines
+```
+
+The answer holds `"totalLines": "5"` and the lines 3 and 4. A path that does not exist answers `NotFound`.
 
 ## Tests and quality checks
 
