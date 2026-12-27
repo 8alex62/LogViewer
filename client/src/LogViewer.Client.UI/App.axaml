@@ -1,0 +1,9 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="LogViewer.Client.UI.App"
+             RequestedThemeVariant="Default">
+  <!-- "Default" follows the light or dark theme of the system. -->
+  <Application.Styles>
+    <Fluent2Theme />
+  </Application.Styles>
+</Application>

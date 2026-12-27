@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Implementations of the interfaces of LogViewer.Client.Core: the gRPC client of the Core comes here. -->
+  <ItemGroup>
+    <ProjectReference Include="../LogViewer.Client.Core/LogViewer.Client.Core.csproj" />
+  </ItemGroup>
+</Project>

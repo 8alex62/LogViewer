@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/mocks/">
+    <Project Path="mocks/LogViewer.Client.Mocks/LogViewer.Client.Mocks.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/LogViewer.Client.Core/LogViewer.Client.Core.csproj" />
+    <Project Path="src/LogViewer.Client.Infrastructure/LogViewer.Client.Infrastructure.csproj" />
+    <Project Path="src/LogViewer.Client.UI/LogViewer.Client.UI.csproj" />
+    <Project Path="src/LogViewer.Desktop/LogViewer.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LogViewer.Client.Core.Tests/LogViewer.Client.Core.Tests.csproj" />
+    <Project Path="tests/LogViewer.Client.UI.Tests/LogViewer.Client.UI.Tests.csproj" />
+    <Project Path="tests/LogViewer.Desktop.Tests/LogViewer.Desktop.Tests.csproj" />
+  </Folder>
+</Solution>
