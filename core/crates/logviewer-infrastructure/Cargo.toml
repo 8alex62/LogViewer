@@ -16,7 +16,7 @@ logviewer-application.workspace = true
 
 [features]
 default = []
-# Desktop file reader (memmap2, and notify for tailing, added with their stories).
+# Desktop file reader (std only, see ADR 0008; notify for tailing comes with its story).
 native = []
 # Browser file reader (web-sys Blob.slice + FileReaderSync, added with its story).
 browser = []

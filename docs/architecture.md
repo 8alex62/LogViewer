@@ -46,7 +46,7 @@ flowchart BT
 
 1. Dependencies only point inward (down the table). The domain has no dependency at all.
 2. The application layer talks to files only through the `LogSource` port, so the same use cases run on desktop and in WASM.
-3. Platform code (`memmap2`, `notify`, `web-sys`…) lives only in `logviewer-infrastructure`, behind the `native` or `browser` feature.
+3. Platform code (file access, `notify`, `web-sys`…) lives only in `logviewer-infrastructure`, behind the `native` or `browser` feature.
 4. Transport code (`tonic`, `prost`, `wasm-bindgen`) lives only in the presentation crates.
 5. Libraries return typed errors (`thiserror`); only binaries may use `anyhow`.
 

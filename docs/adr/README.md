@@ -15,6 +15,7 @@ Write one when a decision is structuring and hard to undo (technology, architect
 | [0005](0005-privacy-logs-never-leave-the-machine.md) | Privacy: log files never leave the user's machine | accepted |
 | [0006](0006-clean-architecture-crates.md) | Core: Clean Architecture crates, workspace in `core/` | accepted |
 | [0007](0007-no-macos-desktop-build.md) | No macOS desktop build; macOS users use the web app | accepted |
+| [0008](0008-positional-reads-over-mmap.md) | Desktop reader: positional reads rather than memory mapping | accepted |
 
 ## Template
 

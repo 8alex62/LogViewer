@@ -5,7 +5,7 @@
 //! [`LogSource`](logviewer_application::ports::LogSource), each behind a Cargo
 //! feature:
 //!
-//! - `native`: desktop reader (memory-mapped file), used by `logviewer-server`;
+//! - `native`: desktop reader (positional reads), used by `logviewer-server`;
 //! - `browser`: web reader (`Blob.slice`), used by `logviewer-wasm`.
 
 pub mod detection;
