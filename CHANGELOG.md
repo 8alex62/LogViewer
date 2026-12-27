@@ -12,3 +12,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Code coverage of the Core with `cargo-llvm-cov`, imported by a SonarCloud analysis run from the CI.
 - Dependency checks in CI with `cargo-deny` (advisories, licenses, duplicate crates, sources) and weekly Dependabot updates for Cargo and GitHub Actions.
 - README with goals, tech stack, architecture, setup, run and test commands; `CONTRIBUTING.md` with the branch model, commit conventions and PR checklist.
+- Core: open a plain text file and read its lines by range (`open_file`, `get_lines`), with LF and CRLF line endings, empty files and a missing trailing newline.
+- Core: native file reader with positional reads and typed errors (file not found, permission denied), see [ADR 0008](docs/adr/0008-positional-reads-over-mmap.md).
