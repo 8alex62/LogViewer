@@ -2,6 +2,7 @@ namespace LogViewer.Client.Mocks
 {
     using Avalonia;
     using LogViewer.Client.Core.DependencyInjection;
+    using LogViewer.Client.Core.Models;
     using LogViewer.Client.Core.Services;
     using LogViewer.Client.Core.States;
     using LogViewer.Client.Mocks.Services;
@@ -25,6 +26,8 @@ namespace LogViewer.Client.Mocks
                 .LogToTrace()
                 .UseReactiveUIWithMicrosoftDependencyResolver(services => services
                     .AddViewModels()
-                    .AddSingleton<ICoreStatus>(new MockCoreStatus(CoreState.Ready)));
+                    .AddSingleton<ICoreStatus>(new MockCoreStatus(CoreState.Ready))
+                    .AddSingleton<ILogService>(new MockLogService(totalLines: 100_000))
+                    .AddSingleton(new LaunchOptions("sample.log")));
     }
 }

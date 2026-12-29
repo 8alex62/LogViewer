@@ -1,0 +1,14 @@
+<rxui:ReactiveUserControl xmlns="https://github.com/avaloniaui"
+                          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                          xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                          xmlns:rxui="using:ReactiveUI.Avalonia"
+                          xmlns:design="using:LogViewer.Client.UI.Design"
+                          xmlns:vm="using:LogViewer.Client.Core.ViewModels"
+                          x:Class="LogViewer.Client.UI.Views.LogLineView"
+                          x:TypeArguments="vm:LogLineViewModel"
+                          d:DataContext="{x:Static design:DesignData.LogLine}">
+  <StackPanel Orientation="Horizontal" Spacing="16">
+    <TextBlock x:Name="Number" Opacity="0.6" />
+    <TextBlock x:Name="Text" />
+  </StackPanel>
+</rxui:ReactiveUserControl>

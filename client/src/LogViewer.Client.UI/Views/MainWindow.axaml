@@ -3,6 +3,7 @@
                      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                      xmlns:rxui="using:ReactiveUI.Avalonia"
                      xmlns:design="using:LogViewer.Client.UI.Design"
+                     xmlns:views="using:LogViewer.Client.UI.Views"
                      xmlns:vm="using:LogViewer.Client.Core.ViewModels"
                      x:Class="LogViewer.Client.UI.Views.MainWindow"
                      x:TypeArguments="vm:MainWindowViewModel"
@@ -15,6 +16,6 @@
                Margin="16"
                TextWrapping="Wrap"
                AutomationProperties.LiveSetting="Assertive" />
-    <Panel />
+    <views:LogFileView x:Name="File" />
   </DockPanel>
 </rxui:ReactiveWindow>

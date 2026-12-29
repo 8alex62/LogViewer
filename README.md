@@ -6,7 +6,7 @@
 
 A fast, privacy-first viewer for large log files, on desktop (Windows, Linux) and in the browser.
 
-> **Status:** early development (Sprint 2, *Desktop walking skeleton*). The Core opens plain text files and serves their lines over gRPC; the desktop client opens an empty window, and shows these lines with the next stories.
+> **Status:** early development (Sprint 2, *Desktop walking skeleton*). The Core opens plain text files and serves their lines over gRPC; the desktop client shows the lines of the file given as argument.
 
 ## Goals
 
@@ -95,8 +95,8 @@ cargo build -p logviewer-wasm --target wasm32-unknown-unknown   # web Core
 
 ```bash
 cd client
-dotnet run --project src/LogViewer.Desktop          # desktop client and its Core, an empty window for now
-dotnet run --project mocks/LogViewer.Client.Mocks   # same views on mocks, without the Core
+dotnet run --project src/LogViewer.Desktop -- ../samples/plain/simple-lf.log   # desktop client and its Core, on a file
+dotnet run --project mocks/LogViewer.Client.Mocks                              # same views on mocks, without the Core
 ```
 
 The desktop client starts the Core, on a free port with a new token, and stops it when it closes. The build of the client copies the Core that Cargo built (`core/target/debug`, or `release` with `-c Release`): after a change in the Core, run `cargo build` before `dotnet run`. Without it, the window tells that the Core is not running.
@@ -168,7 +168,7 @@ dotnet test -c Release --no-build
 |---|---|
 | `LogViewer.Client.Core.Tests` | View models, without a UI |
 | `LogViewer.Client.UI.Tests` | Views, without a screen, on the mocks |
-| `LogViewer.Desktop.Tests` | The real application starts (some versions of the UI packages build together but crash at startup), its logs, and the life of the Core: normal exit, application or Core killed, missing Core, wrong token |
+| `LogViewer.Desktop.Tests` | The real application starts (some versions of the UI packages build together but crash at startup), its logs, the life of the Core (normal exit, application or Core killed, missing Core, wrong token), and the gRPC client with the real Core |
 
 `.editorconfig` sets the C# style, and the build refuses code that breaks it: block-scoped namespaces with the `using` directives inside, `this.` before fields and properties, and explicit types instead of `var`. Assertions are written with [Shouldly](https://docs.shouldly.org). NuGet versions are all set in `client/Directory.Packages.props`.
 

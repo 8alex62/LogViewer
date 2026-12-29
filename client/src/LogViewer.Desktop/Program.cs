@@ -2,7 +2,10 @@ namespace LogViewer.Desktop
 {
     using Avalonia;
     using LogViewer.Client.Core.DependencyInjection;
+    using LogViewer.Client.Core.Models;
     using LogViewer.Client.Core.Services;
+    using LogViewer.Client.Infrastructure.DependencyInjection;
+    using LogViewer.Client.Infrastructure.Services;
     using LogViewer.Client.UI;
     using LogViewer.Desktop.Logging;
     using LogViewer.Desktop.Processes;
@@ -27,17 +30,27 @@ namespace LogViewer.Desktop
             using CoreProcess core = new(CoreProcess.DefaultPath, loggers.CreateLogger<CoreProcess>());
             core.Start();
 
-            return BuildAvaloniaApp(core).StartWithClassicDesktopLifetime(args);
+            return BuildAvaloniaApp(core, ReadOptions(args)).StartWithClassicDesktopLifetime(args);
         }
 
-        public static AppBuilder BuildAvaloniaApp(ICoreStatus core) =>
+        /// <summary>The first argument that is not an option is the file to open.</summary>
+        // A full path: the Core could have another current directory.
+        public static LaunchOptions ReadOptions(string[] args) =>
+            new(args.FirstOrDefault(arg => arg.Length > 0 && !arg.StartsWith("--", StringComparison.Ordinal)) is string file
+                ? Path.GetFullPath(file)
+                : null);
+
+        public static AppBuilder BuildAvaloniaApp(CoreProcess core, LaunchOptions options) =>
             AppBuilder.Configure<App>()
                 .UsePlatformDetect()
                 .WithInterFont()
                 .LogToNLog()
                 .UseReactiveUIWithMicrosoftDependencyResolver(services => services
                     .AddViewModels()
-                    .AddSingleton(core)
+                    .AddGrpcServices()
+                    .AddSingleton<ICoreStatus>(core)
+                    .AddSingleton<ICoreEndpoint>(core)
+                    .AddSingleton(options)
                     .AddNLogLoggers());
     }
 }

@@ -20,6 +20,8 @@ namespace LogViewer.Client.UI.Views
                     .DisposeWith(disposables);
                 this.OneWayBind(this.ViewModel, viewModel => viewModel.CoreMessage, view => view.CoreMessage.IsVisible, message => message is not null)
                     .DisposeWith(disposables);
+                this.OneWayBind(this.ViewModel, viewModel => viewModel.File, view => view.File.ViewModel)
+                    .DisposeWith(disposables);
             });
         }
     }
