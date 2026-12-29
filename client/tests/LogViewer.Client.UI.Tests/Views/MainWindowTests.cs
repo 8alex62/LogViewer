@@ -93,11 +93,11 @@ namespace LogViewer.Client.UI.Tests.Views
             string[] lines = VisibleLines(window);
             lines.ShouldContain(line => line.Contains("500001"));
 
-            Click(window, Tabs(window)[0]);
+            ClickTab(window, Tabs(window)[0]);
             Selected(window).ShouldBe("a.log");
             VisibleLines(window)[0].ShouldStartWith("      1 ");
 
-            Click(window, Tabs(window)[2]);
+            ClickTab(window, Tabs(window)[2]);
             Selected(window).ShouldBe("c.log");
             VisibleLines(window).ShouldBe(lines);
             Lines(window).SelectedIndex.ShouldBe(500_000);
@@ -162,7 +162,7 @@ namespace LogViewer.Client.UI.Tests.Views
             TabItem item = Tabs(window)[tab];
             if (middleClick)
             {
-                Click(window, item, MouseButton.Middle);
+                ClickTab(window, item, MouseButton.Middle);
             }
             else
             {
@@ -170,11 +170,18 @@ namespace LogViewer.Client.UI.Tests.Views
             }
         }
 
-        private static void Click(MainWindow window, Control control, MouseButton button = MouseButton.Left)
+        // On its left edge: depending on the font of the system, its center can be the button that closes it.
+        private static void ClickTab(MainWindow window, TabItem tab, MouseButton button = MouseButton.Left) =>
+            Click(window, tab, new Point(4, tab.Bounds.Height / 2), button);
+
+        private static void Click(MainWindow window, Control control, MouseButton button = MouseButton.Left) =>
+            Click(window, control, new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), button);
+
+        private static void Click(MainWindow window, Control control, Point position, MouseButton button)
         {
-            Point center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window).ShouldNotBeNull();
-            window.MouseDown(center, button);
-            window.MouseUp(center, button);
+            Point point = control.TranslatePoint(position, window).ShouldNotBeNull();
+            window.MouseDown(point, button);
+            window.MouseUp(point, button);
             Dispatcher.UIThread.RunJobs();
         }
 
