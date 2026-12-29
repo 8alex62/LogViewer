@@ -101,11 +101,19 @@ namespace LogViewer.Desktop.Tests.Processes
                 };
                 startInfo.Environment[ProcessIdFile] = file;
                 using Process application = Process.Start(startInfo).ShouldNotBeNull();
-                using Process core = Process.GetProcessById(await ReadProcessIdAsync(file));
+                try
+                {
+                    using Process core = Process.GetProcessById(await ReadProcessIdAsync(file));
 
-                application.Kill(); // Only this process, as a crash would do.
+                    application.Kill(); // Only this process, as a crash would do.
 
-                core.WaitForExit(Timeout).ShouldBeTrue();
+                    core.WaitForExit(Timeout).ShouldBeTrue();
+                }
+                finally
+                {
+                    application.Kill(); // Does nothing if it has ended. A test that fails must not leave it behind.
+                    application.WaitForExit(Timeout);
+                }
             }
             finally
             {
@@ -169,7 +177,10 @@ namespace LogViewer.Desktop.Tests.Processes
             Stopwatch elapsed = Stopwatch.StartNew();
             while (elapsed.Elapsed < Timeout)
             {
-                string text = await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken);
+                // File.ReadAllText would fail while the application writes, and make its writing fail.
+                await using FileStream stream = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                using StreamReader reader = new(stream);
+                string text = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
                 if (text.EndsWith('\n'))
                 {
                     return int.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
