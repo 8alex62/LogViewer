@@ -5,6 +5,7 @@ namespace LogViewer.Desktop.Processes
     using System.Security.Cryptography;
     using LogViewer.Client.Core.Services;
     using LogViewer.Client.Core.States;
+    using LogViewer.Client.Infrastructure.Services;
     using Microsoft.Extensions.Logging;
     using ReactiveUI.Primitives.Signals;
 
@@ -13,7 +14,7 @@ namespace LogViewer.Desktop.Processes
     /// The Core reads its token on its standard input, then stops when this input closes. The system closes it when
     /// this process ends, even after a crash: the Core never stays alone.
     /// </remarks>
-    internal sealed partial class CoreProcess(string path, ILogger<CoreProcess> logger) : ICoreStatus, IDisposable
+    internal sealed partial class CoreProcess(string path, ILogger<CoreProcess> logger) : ICoreStatus, ICoreEndpoint, IDisposable
     {
         private const string AddressPrefix = "logviewer-server listening on ";
 
@@ -25,6 +26,7 @@ namespace LogViewer.Desktop.Processes
         private Process? process;
         private Task watching = Task.CompletedTask;
         private volatile bool stopping;
+        private volatile Uri? address;
 
         /// <summary>The Core shipped with the application.</summary>
         public static string DefaultPath { get; } = Path.Combine(
@@ -32,11 +34,12 @@ namespace LogViewer.Desktop.Processes
 
         public IObservable<CoreState> State => this.state;
 
-        /// <summary>Secret to send with each request, new at each launch. Never log it.</summary>
+        /// <inheritdoc/>
+        /// <remarks>New at each launch.</remarks>
         public string Token { get; } = RandomNumberGenerator.GetHexString(64);
 
-        /// <summary>Where the Core listens, once it is ready.</summary>
-        public Uri? Address { get; private set; }
+        /// <inheritdoc/>
+        public Uri? Address => this.address;
 
         /// <summary>Id of the process of the Core, once it is started.</summary>
         public int? ProcessId { get; private set; }
@@ -87,7 +90,7 @@ namespace LogViewer.Desktop.Processes
             string line = await core.StandardOutput.ReadLineAsync().ConfigureAwait(false) ?? string.Empty;
             if (line.StartsWith(AddressPrefix, StringComparison.Ordinal))
             {
-                this.Address = new Uri($"http://{line[AddressPrefix.Length..]}");
+                this.address = new Uri($"http://{line[AddressPrefix.Length..]}");
                 this.LogReady(core.Id);
                 this.state.OnNext(CoreState.Ready);
             }
@@ -97,6 +100,7 @@ namespace LogViewer.Desktop.Processes
             }
 
             await core.WaitForExitAsync().ConfigureAwait(false);
+            this.address = null; // From now on, no more request.
             if (!this.stopping)
             {
                 this.LogStopped(core.ExitCode);

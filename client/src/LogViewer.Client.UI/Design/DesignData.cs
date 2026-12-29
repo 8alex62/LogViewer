@@ -1,5 +1,6 @@
 namespace LogViewer.Client.UI.Design
 {
+    using LogViewer.Client.Core.Models;
     using LogViewer.Client.Core.ViewModels;
     using Splat;
 
@@ -10,5 +11,16 @@ namespace LogViewer.Client.UI.Design
     public static class DesignData
     {
         public static MainWindowViewModel? MainWindow => AppLocator.GetService<MainWindowViewModel>();
+
+        public static LogFileViewModel? LogFile => AppLocator.GetService<LogFileViewModel>();
+
+        public static LogLineViewModel LogLine { get; } = CreateLine();
+
+        private static LogLineViewModel CreateLine()
+        {
+            LogLineViewModel line = new(index: 41, numberWidth: 4);
+            line.Load(new LogLine(41, "2026-12-28 10:00:00 INFO Sample line", IsTruncated: false));
+            return line;
+        }
     }
 }

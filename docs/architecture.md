@@ -54,8 +54,8 @@ flowchart BT
 
 | Project | Responsibility | May depend on |
 |---|---|---|
-| `LogViewer.Client.Core` | View models, states of the application and interfaces of the services | nothing (ReactiveUI and the dependency injection abstractions only) |
-| `LogViewer.Client.Infrastructure` | Implementations of the interfaces, e.g. the gRPC client of the Core *(empty for now)* | `Client.Core` |
+| `LogViewer.Client.Core` | View models, states of the application, interfaces of the services and the data they exchange | nothing (ReactiveUI and the dependency injection abstractions only) |
+| `LogViewer.Client.Infrastructure` | Implementations of the interfaces: the gRPC client of the Core (`GrpcLogService`), generated from the contract | `Client.Core` |
 | `LogViewer.Client.UI` | Avalonia views, styles and `App`, shared by desktop and web | `Client.Core` |
 | `LogViewer.Desktop` | Desktop entry point, composition root, management of the Core process (`CoreProcess`) | all but the mocks |
 | `LogViewer.Client.Mocks` (`client/mocks/`) | Same views and view models, with mocks in place of the services that need the outside. For the XAML previewer and the UI tests, never shipped | `Client.UI`, `Client.Core` |
@@ -82,7 +82,17 @@ The client starts `logviewer-server` as a child process, and both talk through i
 3. Each request holds the header `authorization: Bearer <token>`. Without it, the server answers `UNAUTHENTICATED`.
 4. The client keeps the standard input open. The server ends as soon as it closes, which the system does when the client ends, even after a crash: no Core is left behind.
 
-If the Core cannot start or ends by itself, the main window tells the user. It is not started again.
+If the Core cannot start or ends by itself, the main window tells the user. It is not started again, and the client sends it no more request: `ICoreEndpoint.Address` is only set while the Core runs.
+
+## Display of the lines
+
+The desktop application opens the file given as argument, once the Core is ready. It never holds the whole file:
+
+1. `OpenFile` indexes the file, then a first `GetLines` gives its number of lines.
+2. `LogLineCollection` is a list of that length. The view only asks for the visible lines: it gets them empty at once, so it never waits, and each one is filled when its page of 100 lines arrives.
+3. The last 10 pages used stay in memory. An older one is asked again when it is shown again, and so is a page that could not be read.
+
+The generated gRPC classes stay inside `LogViewer.Client.Infrastructure`: view models only know the models of `LogViewer.Client.Core`. A gRPC error becomes a `LogServiceException` without the detail given by the Core, which could name a file.
 
 ## Contract
 

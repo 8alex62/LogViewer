@@ -1,5 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Implementations of the interfaces of LogViewer.Client.Core: the gRPC client of the Core comes here. -->
+  <!-- Implementations of the interfaces of LogViewer.Client.Core: the gRPC client of the Core. -->
+  <ItemGroup>
+    <PackageReference Include="Google.Protobuf" />
+    <PackageReference Include="Grpc.Net.Client" />
+    <PackageReference Include="Grpc.Tools" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <!-- Internal: the rest of the client only knows the models of LogViewer.Client.Core. -->
+  <ItemGroup>
+    <Protobuf Include="../../../proto/logviewer/v1/logviewer.proto" ProtoRoot="../../../proto" GrpcServices="Client" Access="Internal" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="../LogViewer.Client.Core/LogViewer.Client.Core.csproj" />
   </ItemGroup>

@@ -11,8 +11,9 @@ namespace LogViewer.Client.Core.ViewModels
     {
         private readonly ObservableAsPropertyHelper<string?> coreMessage;
 
-        public MainWindowViewModel(ICoreStatus core)
+        public MainWindowViewModel(ICoreStatus core, LogFileViewModel file)
         {
+            this.File = file;
             this.coreMessage = core.State
                 .Select(state => state == CoreState.Stopped ? "LogViewer cannot read files: its Core is not running. Restart LogViewer." : null)
                 .ToProperty(this, nameof(this.CoreMessage), scheduler: RxSchedulers.MainThreadScheduler);
@@ -20,6 +21,9 @@ namespace LogViewer.Client.Core.ViewModels
 
         /// <summary>Text of the title bar.</summary>
         public string Title { get; } = "LogViewer";
+
+        /// <summary>The file shown in the window.</summary>
+        public LogFileViewModel File { get; }
 
         /// <summary>What to tell the user about the Core, if anything.</summary>
         public string? CoreMessage => this.coreMessage.Value;

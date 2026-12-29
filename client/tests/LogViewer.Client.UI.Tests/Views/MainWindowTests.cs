@@ -3,6 +3,8 @@ namespace LogViewer.Client.UI.Tests.Views
     using Avalonia.Controls;
     using Avalonia.Headless.XUnit;
     using Avalonia.Threading;
+    using Avalonia.VisualTree;
+    using LogViewer.Client.Core.Models;
     using LogViewer.Client.Core.States;
     using LogViewer.Client.Core.ViewModels;
     using LogViewer.Client.Mocks.Services;
@@ -23,13 +25,25 @@ namespace LogViewer.Client.UI.Tests.Views
             window.Title.ShouldBe(viewModel.Title);
         }
 
+        [AvaloniaFact]
+        public void ShowsTheLinesOfTheFile()
+        {
+            MainWindow window = new() { ViewModel = AppLocator.GetService<MainWindowViewModel>() };
+
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            window.GetVisualDescendants().OfType<LogLineView>().ShouldNotBeEmpty();
+        }
+
         [AvaloniaTheory]
         [InlineData(CoreState.Starting, false)]
         [InlineData(CoreState.Ready, false)]
         [InlineData(CoreState.Stopped, true)]
         public void TellsWhenTheCoreIsStopped(CoreState state, bool told)
         {
-            MainWindowViewModel viewModel = new(new MockCoreStatus(state));
+            MockCoreStatus core = new(state);
+            MainWindowViewModel viewModel = new(core, new LogFileViewModel(core, new MockLogService(totalLines: 0), new LaunchOptions(null)));
             MainWindow window = new() { ViewModel = viewModel };
 
             window.Show();

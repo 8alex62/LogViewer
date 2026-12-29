@@ -9,7 +9,10 @@ Rules for whoever writes code here, human or AI agent. They complete [docs/archi
 | Role | Folder |
 |---|---|
 | State of the application (`CoreState`) | `LogViewer.Client.Core/States/` |
+| Data that the services give or receive, without rules (`LogLine`) | `LogViewer.Client.Core/Models/` |
+| Error that a service can raise (`LogServiceException`) | `LogViewer.Client.Core/Errors/` |
 | Interface of a service (`ICoreStatus`) | `LogViewer.Client.Core/Services/` |
+| Implementation of a service, and what it needs from the platform (`GrpcLogService`, `ICoreEndpoint`) | `LogViewer.Client.Infrastructure/Services/` |
 | View model | `LogViewer.Client.Core/ViewModels/` |
 | Registration of services | `DependencyInjection/` of the project that owns them |
 | View | `LogViewer.Client.UI/Views/` |

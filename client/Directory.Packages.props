@@ -8,7 +8,14 @@
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />
   </ItemGroup>
 
+  <ItemGroup Label="gRPC">
+    <PackageVersion Include="Google.Protobuf" Version="3.37.1" />
+    <PackageVersion Include="Grpc.Net.Client" Version="2.85.0" />
+    <PackageVersion Include="Grpc.Tools" Version="2.86.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Logs">
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1" />
     <PackageVersion Include="NLog.Extensions.Logging" Version="6.3.0" />
     <!-- The version of Splat that ReactiveUI is built with. -->
     <PackageVersion Include="Splat.NLog" Version="22.0.1" />

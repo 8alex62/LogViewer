@@ -1,0 +1,36 @@
+<rxui:ReactiveUserControl xmlns="https://github.com/avaloniaui"
+                          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                          xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                          xmlns:rxui="using:ReactiveUI.Avalonia"
+                          xmlns:design="using:LogViewer.Client.UI.Design"
+                          xmlns:views="using:LogViewer.Client.UI.Views"
+                          xmlns:vm="using:LogViewer.Client.Core.ViewModels"
+                          x:Class="LogViewer.Client.UI.Views.LogFileView"
+                          x:TypeArguments="vm:LogFileViewModel"
+                          d:DataContext="{x:Static design:DesignData.LogFile}">
+  <DockPanel>
+    <TextBlock x:Name="Message"
+               DockPanel.Dock="Top"
+               Margin="16"
+               TextWrapping="Wrap"
+               AutomationProperties.LiveSetting="Polite" />
+    <!-- Only creates the views of the visible lines, so that a file of any length can be scrolled. -->
+    <ListBox x:Name="Lines"
+             AutomationProperties.Name="Lines of the file"
+             FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,Liberation Mono,monospace"
+             FontSize="13"
+             ScrollViewer.HorizontalScrollBarVisibility="Auto">
+      <ListBox.Styles>
+        <Style Selector="ListBoxItem">
+          <Setter Property="Padding" Value="12,1" />
+          <Setter Property="MinHeight" Value="0" />
+        </Style>
+      </ListBox.Styles>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:LogLineViewModel">
+          <views:LogLineView />
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</rxui:ReactiveUserControl>

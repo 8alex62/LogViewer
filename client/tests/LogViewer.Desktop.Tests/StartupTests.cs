@@ -6,6 +6,7 @@ namespace LogViewer.Desktop.Tests
     using Avalonia.Headless;
     using Avalonia.Headless.XUnit;
     using Avalonia.Threading;
+    using LogViewer.Client.Core.Models;
     using LogViewer.Client.Core.ViewModels;
     using LogViewer.Client.UI.Views;
     using LogViewer.Desktop.Processes;
@@ -16,7 +17,8 @@ namespace LogViewer.Desktop.Tests
     public static class HeadlessApp
     {
         public static AppBuilder BuildAvaloniaApp() =>
-            Program.BuildAvaloniaApp(new CoreProcess(CoreProcess.DefaultPath, NullLogger<CoreProcess>.Instance)).UseHeadless(new AvaloniaHeadlessPlatformOptions());
+            Program.BuildAvaloniaApp(new CoreProcess(CoreProcess.DefaultPath, NullLogger<CoreProcess>.Instance), new LaunchOptions(null))
+                .UseHeadless(new AvaloniaHeadlessPlatformOptions());
     }
 
     public class StartupTests
@@ -33,5 +35,13 @@ namespace LogViewer.Desktop.Tests
             window.IsVisible.ShouldBeTrue();
             window.Title.ShouldBe("LogViewer");
         }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData(null, "--debug")]
+        [InlineData("app.log", "app.log")]
+        [InlineData("app.log", "--debug", "app.log", "other.log")]
+        public void OpensTheFirstFileOfTheArguments(string? file, params string[] args) =>
+            Program.ReadOptions(args).FilePath.ShouldBe(file is null ? null : Path.Combine(Environment.CurrentDirectory, file));
     }
 }
