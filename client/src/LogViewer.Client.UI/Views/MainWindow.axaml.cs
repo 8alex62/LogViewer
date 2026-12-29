@@ -1,11 +1,13 @@
 namespace LogViewer.Client.UI.Views
 {
     using System.Runtime.CompilerServices;
+    using System.Windows.Input;
     using Avalonia;
     using Avalonia.Automation;
     using Avalonia.Controls;
     using Avalonia.Controls.Templates;
     using Avalonia.Input;
+    using Avalonia.Platform.Storage;
     using Avalonia.VisualTree;
     using LogViewer.Client.Core.ViewModels;
     using ReactiveUI;
@@ -26,6 +28,10 @@ namespace LogViewer.Client.UI.Views
                 file is null ? null : this.fileViews.GetValue(file, file => new LogFileView { ViewModel = file }));
             this.Files.ContainerPrepared += this.OnTabPrepared;
             this.Files.PointerReleased += OnPointerReleased;
+            DragDrop.AddDragEnterHandler(this, this.OnDragEnter);
+            DragDrop.AddDragOverHandler(this, this.OnDragOver);
+            DragDrop.AddDragLeaveHandler(this, this.OnDragLeave);
+            DragDrop.AddDropHandler(this, this.OnDrop);
 
             this.WhenActivated(disposables =>
             {
@@ -51,6 +57,35 @@ namespace LogViewer.Client.UI.Views
                 && (args.Source as Visual)?.FindAncestorOfType<TabItem>(includeSelf: true)?.DataContext is LogFileViewModel file)
             {
                 file.Close.Execute().Subscribe();
+            }
+        }
+
+        // Without the folders: the Core only opens files.
+        private static string[] GetPaths(DragEventArgs args) =>
+            [.. (args.DataTransfer.TryGetFiles() ?? []).OfType<IStorageFile>().Select(file => file.TryGetLocalPath()).OfType<string>()];
+
+        // Also called when the drag goes from a control of the window to another.
+        private void OnDragEnter(object? sender, DragEventArgs args)
+        {
+            string[] paths = GetPaths(args);
+            this.DropIndicator.IsVisible = paths.Length > 0 && this.ViewModel?.DropFiles is ICommand command && command.CanExecute(paths);
+            this.OnDragOver(sender, args);
+        }
+
+        // Always a copy: after a move, the other application would delete the files.
+        private void OnDragOver(object? sender, DragEventArgs args) =>
+            args.DragEffects &= this.DropIndicator.IsVisible ? DragDropEffects.Copy : DragDropEffects.None;
+
+        private void OnDragLeave(object? sender, DragEventArgs args) => this.DropIndicator.IsVisible = false;
+
+        private void OnDrop(object? sender, DragEventArgs args)
+        {
+            this.OnDragOver(sender, args);
+            this.DropIndicator.IsVisible = false;
+            string[] paths = GetPaths(args);
+            if (this.ViewModel?.DropFiles is ICommand command && command.CanExecute(paths))
+            {
+                command.Execute(paths);
             }
         }
 

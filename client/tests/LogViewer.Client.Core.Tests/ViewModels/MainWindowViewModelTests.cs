@@ -75,6 +75,20 @@ namespace LogViewer.Client.Core.Tests.ViewModels
         }
 
         [Fact]
+        public void OpensEachDroppedFileInItsTab()
+        {
+            MainWindowViewModel viewModel = this.Create();
+            this.core.Signal.OnNext(CoreState.Ready);
+            this.Choose(viewModel, "a.log");
+
+            viewModel.DropFiles.Execute(["b.log", "a.log", "c.log"]).Subscribe();
+
+            Names(viewModel).ShouldBe(["a.log", "b.log", "c.log"]);
+            viewModel.Files.ShouldAllBe(file => file.Lines != null);
+            viewModel.SelectedFile.ShouldBe(viewModel.Files[2]);
+        }
+
+        [Fact]
         public void KeepsTheTabsWhenTheUserCancels()
         {
             MainWindowViewModel viewModel = this.Create();
@@ -177,14 +191,15 @@ namespace LogViewer.Client.Core.Tests.ViewModels
         [Fact]
         public void OnlyOpensFilesWhileTheCoreRuns()
         {
-            ICommand command = this.Create().OpenFiles;
-            command.CanExecute(null).ShouldBeFalse();
+            MainWindowViewModel viewModel = this.Create();
+            ICommand[] commands = [viewModel.OpenFiles, viewModel.DropFiles];
+            commands.ShouldAllBe(command => !command.CanExecute(null));
 
             this.core.Signal.OnNext(CoreState.Ready);
-            command.CanExecute(null).ShouldBeTrue();
+            commands.ShouldAllBe(command => command.CanExecute(null));
 
             this.core.Signal.OnNext(CoreState.Stopped);
-            command.CanExecute(null).ShouldBeFalse();
+            commands.ShouldAllBe(command => !command.CanExecute(null));
         }
 
         private static IEnumerable<string> Names(MainWindowViewModel viewModel) => viewModel.Files.Select(file => file.FileName);

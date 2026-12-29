@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Client: the desktop application starts the Core on a free port with a new token, tells when it is not running, and never leaves it behind.
 - Client: the desktop application shows the lines of the file given as argument, with their numbers. Lines are read page by page while scrolling, whatever the size of the file, and a message tells when the file is missing or cannot be read.
 - Client: the **Open…** button and Ctrl+O open one or several files with the file picker of the system.
+- Client: files dropped on the window open, and an indicator tells it while they are over the window.
 - Client: each file opens in its own tab, closed with its button or a middle click. Opening a file again shows its tab, and a tab keeps its place in the lines.
 - Server: `CloseFile` releases a file, when its tab is closed.
 - `AGENTS.md`: where each file goes and the C# rules, for people and AI agents.
