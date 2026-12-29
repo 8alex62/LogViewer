@@ -1,0 +1,14 @@
+<rxui:ReactiveUserControl xmlns="https://github.com/avaloniaui"
+                          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                          xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                          xmlns:rxui="using:ReactiveUI.Avalonia"
+                          xmlns:design="using:LogViewer.Client.UI.Design"
+                          xmlns:vm="using:LogViewer.Client.Core.ViewModels"
+                          x:Class="LogViewer.Client.UI.Views.LogFileTabView"
+                          x:TypeArguments="vm:LogFileViewModel"
+                          d:DataContext="{x:Static design:DesignData.LogFile}">
+  <StackPanel Orientation="Horizontal" Spacing="8">
+    <TextBlock x:Name="FileName" VerticalAlignment="Center" />
+    <Button x:Name="Close" Content="✕" ToolTip.Tip="Close" AutomationProperties.Name="Close" />
+  </StackPanel>
+</rxui:ReactiveUserControl>

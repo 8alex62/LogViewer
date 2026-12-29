@@ -12,13 +12,25 @@
                      MinWidth="480" MinHeight="320">
   <DockPanel>
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8">
-      <Button x:Name="OpenFile" Content="Open…" HotKey="Ctrl+O" ToolTip.Tip="Open a log file (Ctrl+O)" />
+      <Button x:Name="OpenFiles" Content="Open…" HotKey="Ctrl+O" ToolTip.Tip="Open log files (Ctrl+O)" />
     </StackPanel>
     <TextBlock x:Name="CoreMessage"
                DockPanel.Dock="Top"
                Margin="16"
                TextWrapping="Wrap"
                AutomationProperties.LiveSetting="Assertive" />
-    <views:LogFileView x:Name="File" />
+    <TabControl x:Name="Files">
+      <TabControl.Styles>
+        <!-- The tabs of the theme have no background: without one, only the text and the button would take the clicks. -->
+        <Style Selector="TabItem">
+          <Setter Property="Background" Value="Transparent" />
+        </Style>
+      </TabControl.Styles>
+      <TabControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:LogFileViewModel">
+          <views:LogFileTabView />
+        </DataTemplate>
+      </TabControl.ItemTemplate>
+    </TabControl>
   </DockPanel>
 </rxui:ReactiveWindow>

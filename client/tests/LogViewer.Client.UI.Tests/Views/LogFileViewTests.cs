@@ -5,8 +5,6 @@ namespace LogViewer.Client.UI.Tests.Views
     using Avalonia.Threading;
     using Avalonia.VisualTree;
     using LogViewer.Client.Core.Errors;
-    using LogViewer.Client.Core.Models;
-    using LogViewer.Client.Core.States;
     using LogViewer.Client.Core.ViewModels;
     using LogViewer.Client.Mocks.Services;
     using LogViewer.Client.UI.Views;
@@ -53,25 +51,11 @@ namespace LogViewer.Client.UI.Tests.Views
             Message(view).Text.ShouldBe("This file does not exist: app.log");
         }
 
-        [AvaloniaFact]
-        public async Task ShowsAnotherFileFromItsStart()
-        {
-            LogFileView view = Show(new MockLogService(totalLines: 1_000_000));
-            ListBox list = view.FindControl<ListBox>("Lines").ShouldNotBeNull();
-            list.ScrollIntoView(500_000);
-            list.SelectedIndex = 500_000;
-            Dispatcher.UIThread.RunJobs();
-
-            await view.ViewModel.ShouldNotBeNull().OpenAsync("other.log");
-            Dispatcher.UIThread.RunJobs();
-
-            VisibleLines(view)[0].ShouldBe("      1 2026-12-28 10:00:00 INFO Sample line 1");
-            list.SelectedIndex.ShouldBe(-1);
-        }
-
         private static LogFileView Show(MockLogService logs)
         {
-            LogFileView view = new() { ViewModel = new LogFileViewModel(new MockCoreStatus(CoreState.Ready), logs, new LaunchOptions("app.log")) };
+            LogFileViewModel file = new(logs, "app.log");
+            _ = file.OpenAsync(); // The mock answers at once.
+            LogFileView view = new() { ViewModel = file };
             new Window { Content = view, Width = 800, Height = 600 }.Show();
             Dispatcher.UIThread.RunJobs(); // The bindings start once the view is loaded.
             return view;

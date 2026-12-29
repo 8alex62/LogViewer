@@ -13,8 +13,8 @@ use tonic::{Request, Response, Status};
 
 use super::proto::log_viewer_service_server::LogViewerService;
 use super::proto::{
-    FileHandle, Filter, GetLinesRequest, GetLinesResponse, LogEntry, LogFormat, LogLevel,
-    OpenFileRequest, OpenFileResponse,
+    CloseFileRequest, CloseFileResponse, FileHandle, Filter, GetLinesRequest, GetLinesResponse,
+    LogEntry, LogFormat, LogLevel, OpenFileRequest, OpenFileResponse,
 };
 use super::status;
 
@@ -87,6 +87,21 @@ impl LogViewerService for CoreService {
             entries: page.entries.into_iter().map(to_proto_entry).collect(),
         }))
     }
+
+    /// A page being read keeps the file until its end.
+    async fn close_file(
+        &self,
+        request: Request<CloseFileRequest>,
+    ) -> Result<Response<CloseFileResponse>, Status> {
+        let file_id = request.into_inner().file_id;
+        self.files
+            .write()
+            .await
+            .remove(&file_id)
+            .ok_or_else(status::unknown_file_id)?;
+
+        Ok(Response::new(CloseFileResponse {}))
+    }
 }
 
 /// Opens and indexes a file of the disk, and returns it with its size in bytes.
@@ -131,7 +146,9 @@ mod tests {
 
     use super::{CoreService, MAX_PAGE_LINES, page_size, to_proto_entry};
     use crate::grpc::proto::log_viewer_service_server::LogViewerService;
-    use crate::grpc::proto::{Filter, GetLinesRequest, LogLevel, OpenFileRequest};
+    use crate::grpc::proto::{
+        CloseFileRequest, Filter, GetLinesRequest, LogLevel, OpenFileRequest,
+    };
 
     fn entry(level: Option<logviewer_domain::LogLevel>) -> logviewer_domain::LogEntry {
         logviewer_domain::LogEntry {
@@ -174,6 +191,15 @@ mod tests {
             ..GetLinesRequest::default()
         });
         let result = CoreService::default().get_lines(request).await;
+        assert!(matches!(result, Err(status) if status.code() == Code::FailedPrecondition));
+    }
+
+    #[tokio::test]
+    async fn unknown_file_id_cannot_be_closed() {
+        let request = Request::new(CloseFileRequest {
+            file_id: "42".to_owned(),
+        });
+        let result = CoreService::default().close_file(request).await;
         assert!(matches!(result, Err(status) if status.code() == Code::FailedPrecondition));
     }
 

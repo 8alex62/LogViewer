@@ -1,6 +1,7 @@
 namespace LogViewer.Client.Core.Tests.ViewModels
 {
     using System.Windows.Input;
+    using LogViewer.Client.Core.Errors;
     using LogViewer.Client.Core.Models;
     using LogViewer.Client.Core.States;
     using LogViewer.Client.Core.Tests.Services;
@@ -36,38 +37,147 @@ namespace LogViewer.Client.Core.Tests.ViewModels
         }
 
         [Fact]
-        public void OpensTheFileThatTheUserChooses()
+        public void OpensTheFileGivenAtLaunchOnceTheCoreIsReady()
         {
-            MainWindowViewModel viewModel = this.Create();
+            MainWindowViewModel viewModel = this.Create("app.log");
+            LogFileViewModel file = viewModel.Files.ShouldHaveSingleItem();
+            viewModel.SelectedFile.ShouldBe(file);
+            this.logs.OpenedPaths.ShouldBeEmpty();
+
             this.core.Signal.OnNext(CoreState.Ready);
 
-            this.picker.Path = "app.log";
-            viewModel.OpenFile.Execute().Subscribe();
-
             this.logs.OpenedPaths.ShouldBe(["app.log"]);
-            viewModel.File.Lines.ShouldNotBeNull().Count.ShouldBe(5);
+            file.Lines.ShouldNotBeNull().Count.ShouldBe(5);
         }
 
         [Fact]
-        public void KeepsTheCurrentFileWhenTheUserCancels()
+        public void HasNoTabWithoutAFile()
         {
             MainWindowViewModel viewModel = this.Create();
             this.core.Signal.OnNext(CoreState.Ready);
-            this.picker.Path = "app.log";
-            viewModel.OpenFile.Execute().Subscribe();
-            LogLineCollection lines = viewModel.File.Lines.ShouldNotBeNull();
 
-            this.picker.Path = null;
-            viewModel.OpenFile.Execute().Subscribe();
+            viewModel.Files.ShouldBeEmpty();
+            viewModel.SelectedFile.ShouldBeNull();
+        }
 
-            this.logs.OpenedPaths.ShouldBe(["app.log"]);
-            viewModel.File.Lines.ShouldBeSameAs(lines);
+        [Fact]
+        public void OpensEachChosenFileInItsTab()
+        {
+            MainWindowViewModel viewModel = this.Create();
+            this.core.Signal.OnNext(CoreState.Ready);
+
+            this.Choose(viewModel, "a.log", "b.log");
+            this.Choose(viewModel, "c.log");
+
+            Names(viewModel).ShouldBe(["a.log", "b.log", "c.log"]);
+            viewModel.Files.ShouldAllBe(file => file.Lines != null);
+            viewModel.SelectedFile.ShouldBe(viewModel.Files[2]);
+        }
+
+        [Fact]
+        public void KeepsTheTabsWhenTheUserCancels()
+        {
+            MainWindowViewModel viewModel = this.Create();
+            this.core.Signal.OnNext(CoreState.Ready);
+            this.Choose(viewModel, "a.log", "b.log");
+            viewModel.SelectedFile = viewModel.Files[0];
+
+            this.Choose(viewModel);
+
+            Names(viewModel).ShouldBe(["a.log", "b.log"]);
+            viewModel.SelectedFile.ShouldBe(viewModel.Files[0]);
+        }
+
+        [Fact]
+        public void ShowsTheTabOfAFileThatIsAlreadyOpen()
+        {
+            MainWindowViewModel viewModel = this.Create();
+            this.core.Signal.OnNext(CoreState.Ready);
+            this.Choose(viewModel, "a.log", "b.log");
+
+            this.Choose(viewModel, "a.log");
+
+            Names(viewModel).ShouldBe(["a.log", "b.log"]);
+            viewModel.SelectedFile.ShouldBe(viewModel.Files[0]);
+            this.logs.OpenedPaths.ShouldBe(["a.log", "b.log"]);
+        }
+
+        [Fact]
+        public void OnlyWindowsIgnoresTheCaseOfAPath()
+        {
+            MainWindowViewModel viewModel = this.Create();
+            this.core.Signal.OnNext(CoreState.Ready);
+
+            this.Choose(viewModel, "app.log");
+            this.Choose(viewModel, "APP.log");
+
+            viewModel.Files.Count.ShouldBe(OperatingSystem.IsWindows() ? 1 : 2);
+        }
+
+        [Fact]
+        public void TriesAgainAFileThatCouldNotBeRead()
+        {
+            MainWindowViewModel viewModel = this.Create();
+            this.core.Signal.OnNext(CoreState.Ready);
+            this.logs.Error = LogServiceError.FileNotFound;
+            this.Choose(viewModel, "app.log");
+
+            this.logs.Error = null;
+            this.Choose(viewModel, "app.log");
+
+            viewModel.Files.ShouldHaveSingleItem().Lines.ShouldNotBeNull();
+        }
+
+        [Theory]
+        [InlineData("a.log", "b.log", "b.log", "c.log")] // The next one.
+        [InlineData("c.log", "b.log", "a.log", "b.log")] // The previous one, as there is no next one.
+        public void ClosingTheSelectedTabShowsItsNeighbor(string closed, string selected, params string[] left)
+        {
+            MainWindowViewModel viewModel = this.Create();
+            this.core.Signal.OnNext(CoreState.Ready);
+            this.Choose(viewModel, "a.log", "b.log", "c.log");
+            viewModel.SelectedFile = File(viewModel, closed);
+
+            File(viewModel, closed).Close.Execute().Subscribe();
+
+            Names(viewModel).ShouldBe(left);
+            viewModel.SelectedFile.ShouldBe(File(viewModel, selected));
+            this.logs.ClosedIds.ShouldBe([closed]);
+        }
+
+        [Fact]
+        public void ClosingAnotherTabKeepsTheSelectedOne()
+        {
+            MainWindowViewModel viewModel = this.Create();
+            this.core.Signal.OnNext(CoreState.Ready);
+            this.Choose(viewModel, "a.log", "b.log");
+
+            File(viewModel, "a.log").Close.Execute().Subscribe();
+
+            viewModel.SelectedFile.ShouldBe(viewModel.Files.ShouldHaveSingleItem());
+            Names(viewModel).ShouldBe(["b.log"]);
+        }
+
+        [Fact]
+        public void ClosesTheLastTabOnce()
+        {
+            MainWindowViewModel viewModel = this.Create();
+            this.core.Signal.OnNext(CoreState.Ready);
+            this.Choose(viewModel, "app.log");
+            LogFileViewModel file = viewModel.Files[0];
+
+            file.Close.Execute().Subscribe();
+            file.Close.Execute().Subscribe(); // The second click of a double click.
+
+            viewModel.Files.ShouldBeEmpty();
+            viewModel.SelectedFile.ShouldBeNull();
+            this.logs.ClosedIds.ShouldBe(["app.log"]);
         }
 
         [Fact]
         public void OnlyOpensFilesWhileTheCoreRuns()
         {
-            ICommand command = this.Create().OpenFile;
+            ICommand command = this.Create().OpenFiles;
             command.CanExecute(null).ShouldBeFalse();
 
             this.core.Signal.OnNext(CoreState.Ready);
@@ -77,7 +187,18 @@ namespace LogViewer.Client.Core.Tests.ViewModels
             command.CanExecute(null).ShouldBeFalse();
         }
 
-        private MainWindowViewModel Create() =>
-            new(this.core, this.picker, new LogFileViewModel(this.core, this.logs, new LaunchOptions(null)));
+        private static IEnumerable<string> Names(MainWindowViewModel viewModel) => viewModel.Files.Select(file => file.FileName);
+
+        private static LogFileViewModel File(MainWindowViewModel viewModel, string name) =>
+            viewModel.Files.Single(file => file.FileName == name);
+
+        private MainWindowViewModel Create(string? path = null) =>
+            new(this.core, this.picker, this.logs, new LaunchOptions(path));
+
+        private void Choose(MainWindowViewModel viewModel, params string[] paths)
+        {
+            this.picker.Paths = paths;
+            viewModel.OpenFiles.Execute().Subscribe();
+        }
     }
 }

@@ -12,7 +12,7 @@ namespace LogViewer.Client.UI.Design
     {
         public static MainWindowViewModel? MainWindow => AppLocator.GetService<MainWindowViewModel>();
 
-        public static LogFileViewModel? LogFile => AppLocator.GetService<LogFileViewModel>();
+        public static LogFileViewModel? LogFile => MainWindow?.SelectedFile;
 
         public static LogLineViewModel LogLine { get; } = CreateLine();
 

@@ -86,11 +86,14 @@ If the Core cannot start or ends by itself, the main window tells the user. It i
 
 ## Display of the lines
 
-The desktop application opens the file given as argument, once the Core is ready, or the one that the user chooses with the file picker (`IFilePicker`). A new file replaces the current one: if several are opened in a row, only the last one is shown. The application never holds the whole file:
+The desktop application opens the file given as argument, once the Core is ready, and those that the user chooses with the file picker (`IFilePicker`). `MainWindowViewModel` holds one `LogFileViewModel` per file, shown in its own tab. A file that already has a tab is not opened twice: its tab is selected, and the file is only read again if it could not be read before. The application never holds a whole file:
 
 1. `OpenFile` indexes the file, then a first `GetLines` gives its number of lines.
 2. `LogLineCollection` is a list of that length. The view only asks for the visible lines: it gets them empty at once, so it never waits, and each one is filled when its page of 100 lines arrives.
-3. The last 10 pages used stay in memory. An older one is asked again when it is shown again, and so is a page that could not be read.
+3. The last 10 pages used of each file stay in memory. An older one is asked again when it is shown again, and so is a page that could not be read.
+4. Closing the tab calls `CloseFile`, so that the Core releases the file and its index. If the file is still opening, the call waits for its id.
+
+`MainWindow` keeps the view of each file as long as its tab, so that the user finds the lines where they were when coming back to it.
 
 The generated gRPC classes stay inside `LogViewer.Client.Infrastructure`: view models only know the models of `LogViewer.Client.Core`. A gRPC error becomes a `LogServiceException` without the detail given by the Core, which could name a file.
 

@@ -10,7 +10,7 @@ use tonic::transport::Channel;
 use tonic::{Code, Request, Status};
 
 use proto::log_viewer_service_client::LogViewerServiceClient;
-use proto::{GetLinesRequest, LogFormat, OpenFileRequest};
+use proto::{CloseFileRequest, GetLinesRequest, LogFormat, OpenFileRequest};
 
 /// Client generated from `/proto` by `build.rs`.
 #[allow(unused_qualifications, clippy::pedantic)]
@@ -135,6 +135,38 @@ async fn opens_a_file_and_reads_its_lines() -> Result<(), Box<dyn Error>> {
             (4, "2026-11-15 10:00:05.500 INFO  app.db       Connected"),
         ]
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn closing_a_file_keeps_the_others_open() -> Result<(), Box<dyn Error>> {
+    let mut server = RunningServer::start()?;
+    let mut client = server.connect().await?;
+
+    let mut ids = Vec::new();
+    for _ in 0..2 {
+        let request = OpenFileRequest {
+            path: SAMPLE.to_owned(),
+        };
+        let response = client.open_file(request).await?.into_inner();
+        ids.push(response.file.ok_or("no file in the response")?.id);
+    }
+    let lines_of = |id: &String| GetLinesRequest {
+        file_id: id.clone(),
+        offset: 0,
+        count: 1,
+        filter: None,
+    };
+
+    let request = CloseFileRequest {
+        file_id: ids[0].clone(),
+    };
+    client.close_file(request).await?;
+
+    let closed = client.get_lines(lines_of(&ids[0])).await;
+    assert!(matches!(closed, Err(status) if status.code() == Code::FailedPrecondition));
+    let open = client.get_lines(lines_of(&ids[1])).await?.into_inner();
+    assert_eq!(open.total_lines, 5);
     Ok(())
 }
 

@@ -16,15 +16,15 @@ namespace LogViewer.Client.UI.Services
             new("All files") { Patterns = ["*"] }, // Logs often have another name, such as app.log.1.
         ];
 
-        public async Task<string?> PickFileAsync()
+        public async Task<IReadOnlyList<string>> PickFilesAsync()
         {
             Window window = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow
                 ?? throw new InvalidOperationException("The file picker needs the main window.");
 
             IReadOnlyList<IStorageFile> files = await window.StorageProvider.OpenFilePickerAsync(
-                new FilePickerOpenOptions { Title = "Open a log file", FileTypeFilter = FileTypes });
+                new FilePickerOpenOptions { Title = "Open log files", FileTypeFilter = FileTypes, AllowMultiple = true });
 
-            return files.Count == 0 ? null : files[0].TryGetLocalPath();
+            return [.. files.Select(file => file.TryGetLocalPath()).OfType<string>()];
         }
     }
 }

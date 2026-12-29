@@ -36,6 +36,10 @@ namespace LogViewer.Client.Infrastructure.Services
                 [.. response.Entries.Select(entry => new LogLine(checked((long)entry.LineNumber), entry.Raw, entry.Truncated))]);
         }
 
+        public async Task CloseFileAsync(LogFile file) =>
+            await this.CallAsync(
+                (client, headers) => client.CloseFileAsync(new CloseFileRequest { FileId = file.Id }, headers)).ConfigureAwait(false);
+
         public void Dispose() => this.channel?.Dispose();
 
         private static LogServiceError ToError(StatusCode status) => status switch

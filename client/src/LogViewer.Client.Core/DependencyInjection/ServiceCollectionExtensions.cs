@@ -7,8 +7,6 @@ namespace LogViewer.Client.Core.DependencyInjection
     {
         /// <summary>Registers the view models. The caller registers the services they receive, real or mocked.</summary>
         public static IServiceCollection AddViewModels(this IServiceCollection services) =>
-            services
-                .AddTransient<MainWindowViewModel>()
-                .AddTransient<LogFileViewModel>();
+            services.AddTransient<MainWindowViewModel>();
     }
 }
