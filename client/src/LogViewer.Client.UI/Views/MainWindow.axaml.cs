@@ -1,11 +1,11 @@
 namespace LogViewer.Client.UI.Views
 {
-    using System.Runtime.CompilerServices;
     using System.Windows.Input;
     using Avalonia;
     using Avalonia.Automation;
     using Avalonia.Controls;
-    using Avalonia.Controls.Templates;
+    using Avalonia.Controls.Presenters;
+    using Avalonia.Controls.Primitives;
     using Avalonia.Input;
     using Avalonia.Platform.Storage;
     using Avalonia.Threading;
@@ -19,17 +19,14 @@ namespace LogViewer.Client.UI.Views
 
     public sealed partial class MainWindow : ReactiveWindow<MainWindowViewModel>
     {
-        // One view per file, as long as its tab: the user finds the lines where they were when coming back to a tab.
-        private readonly ConditionalWeakTable<LogFileViewModel, LogFileView> fileViews = [];
-
         public MainWindow()
         {
             InitializeComponent();
 
-            this.Files.ContentTemplate = new FuncDataTemplate<LogFileViewModel>((file, _) =>
-                file is null ? null : this.fileViews.GetValue(file, file => new LogFileView { ViewModel = file }));
             this.Files.ContainerPrepared += this.OnTabPrepared;
-            this.Files.PointerReleased += OnPointerReleased;
+            this.Files.PointerReleased += OnTabPointerReleased;
+            this.Files.SelectionChanged += (_, _) => this.ShowSelectedFile();
+            this.FileViews.ContainerPrepared += (_, _) => this.ShowSelectedFile();
             DragDrop.AddDragEnterHandler(this, this.OnDragEnter);
             DragDrop.AddDragOverHandler(this, this.OnDragOver);
             DragDrop.AddDragLeaveHandler(this, this.OnDragLeave);
@@ -46,6 +43,8 @@ namespace LogViewer.Client.UI.Views
                 this.OneWayBind(this.ViewModel, viewModel => viewModel.CoreMessage, view => view.CoreMessage.IsVisible, message => message is not null)
                     .DisposeWith(disposables);
                 this.OneWayBind(this.ViewModel, viewModel => viewModel.Files, view => view.Files.ItemsSource)
+                    .DisposeWith(disposables);
+                this.OneWayBind(this.ViewModel, viewModel => viewModel.Files, view => view.FileViews.ItemsSource)
                     .DisposeWith(disposables);
                 this.Bind(this.ViewModel, viewModel => viewModel.SelectedFile, view => view.Files.SelectedItem, file => file, item => item as LogFileViewModel)
                     .DisposeWith(disposables);
@@ -76,11 +75,11 @@ namespace LogViewer.Client.UI.Views
             }
         }
 
-        // The lines are not in a TabItem, so a middle click on them closes nothing.
-        private static void OnPointerReleased(object? sender, PointerReleasedEventArgs args)
+        // Nothing when the click is next to the tabs.
+        private static void OnTabPointerReleased(object? sender, PointerReleasedEventArgs args)
         {
             if (args.InitialPressMouseButton == MouseButton.Middle
-                && (args.Source as Visual)?.FindAncestorOfType<TabItem>(includeSelf: true)?.DataContext is LogFileViewModel file)
+                && (args.Source as Visual)?.FindAncestorOfType<TabStripItem>(includeSelf: true)?.DataContext is LogFileViewModel file)
             {
                 file.Close.Execute().Subscribe();
             }
@@ -93,9 +92,20 @@ namespace LogViewer.Client.UI.Views
         // The focus goes away with the lines of the previous tab: without it, the arrows would do nothing until a click.
         private void FocusLines()
         {
-            if (this.ViewModel?.SelectedFile is LogFileViewModel file && this.fileViews.TryGetValue(file, out LogFileView? view))
+            if (this.Files.SelectedItem is LogFileViewModel file
+                && this.FileViews.ContainerFromItem(file) is ContentPresenter { Child: LogFileView view })
             {
                 view.FocusLines();
+            }
+        }
+
+        // The only place that decides which view is visible, called when the selected tab or the files change. A view is
+        // hidden until its tab is selected for the first time, so that its lines are not made before.
+        private void ShowSelectedFile()
+        {
+            foreach (Control fileView in this.FileViews.GetRealizedContainers())
+            {
+                fileView.IsVisible = this.FileViews.ItemFromContainer(fileView) == this.Files.SelectedItem;
             }
         }
 

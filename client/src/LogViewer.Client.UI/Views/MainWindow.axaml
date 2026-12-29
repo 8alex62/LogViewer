@@ -21,19 +21,40 @@
                  Margin="16"
                  TextWrapping="Wrap"
                  AutomationProperties.LiveSetting="Assertive" />
-      <TabControl x:Name="Files">
-        <TabControl.Styles>
+      <!-- Not a TabControl, which takes the view of a file out of the window when another tab is selected. -->
+      <TabStrip x:Name="Files"
+                DockPanel.Dock="Top"
+                Padding="0,0,0,2"
+                AutomationProperties.ControlTypeOverride="Tab">
+        <TabStrip.Styles>
           <!-- The tabs of the theme have no background: without one, only the text and the button would take the clicks. -->
-          <Style Selector="TabItem">
+          <Style Selector="TabStripItem">
             <Setter Property="Background" Value="Transparent" />
+            <Setter Property="AutomationProperties.ControlTypeOverride" Value="TabItem" />
           </Style>
-        </TabControl.Styles>
-        <TabControl.ItemTemplate>
+        </TabStrip.Styles>
+        <TabStrip.ItemTemplate>
           <DataTemplate x:DataType="vm:LogFileViewModel">
             <views:LogFileTabView />
           </DataTemplate>
-        </TabControl.ItemTemplate>
-      </TabControl>
+        </TabStrip.ItemTemplate>
+      </TabStrip>
+      <!--
+        One view per file, on top of each other: only the one of the selected tab is visible. They stay in the window as
+        long as their tab, because a list that comes back makes all its lines again, which takes time.
+      -->
+      <ItemsControl x:Name="FileViews">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <Panel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:LogFileViewModel">
+            <views:LogFileView />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
     </DockPanel>
     <Border x:Name="DropIndicator"
             IsVisible="False"

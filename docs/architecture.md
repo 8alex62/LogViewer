@@ -93,7 +93,7 @@ The desktop application opens the file given as argument, once the Core is ready
 3. The last 10 pages used of each file stay in memory. An older one is asked again when it is shown again, and so is a page that could not be read.
 4. Closing the tab calls `CloseFile`, so that the Core releases the file and its index. If the file is still opening, the call waits for its id.
 
-`MainWindow` keeps the view of each file as long as its tab, so that the user finds the lines where they were when coming back to it. After a keyboard shortcut of the tabs, it also gives the focus to these lines: the lines of the previous tab had it, and went away with it.
+`MainWindow` keeps the view of each file as long as its tab, so that the user finds the lines, their scroll and the selection as they were when coming back to it. All these views stay in the window, on top of each other, and only the one of the selected tab is visible: Avalonia would make all the visible lines again for a view that comes back to the window, which takes time. This is why the tabs are a `TabStrip` and not a `TabControl`. After a keyboard shortcut of the tabs, it also gives the focus to these lines: the lines of the previous tab had it, and went away with it.
 
 The generated gRPC classes stay inside `LogViewer.Client.Infrastructure`: view models only know the models of `LogViewer.Client.Core`. A gRPC error becomes a `LogServiceException` without the detail given by the Core, which could name a file.
 
