@@ -53,6 +53,22 @@ namespace LogViewer.Client.UI.Tests.Views
             Message(view).Text.ShouldBe("This file does not exist: app.log");
         }
 
+        [AvaloniaFact]
+        public async Task ShowsAnotherFileFromItsStart()
+        {
+            LogFileView view = Show(new MockLogService(totalLines: 1_000_000));
+            ListBox list = view.FindControl<ListBox>("Lines").ShouldNotBeNull();
+            list.ScrollIntoView(500_000);
+            list.SelectedIndex = 500_000;
+            Dispatcher.UIThread.RunJobs();
+
+            await view.ViewModel.ShouldNotBeNull().OpenAsync("other.log");
+            Dispatcher.UIThread.RunJobs();
+
+            VisibleLines(view)[0].ShouldBe("      1 2026-12-28 10:00:00 INFO Sample line 1");
+            list.SelectedIndex.ShouldBe(-1);
+        }
+
         private static LogFileView Show(MockLogService logs)
         {
             LogFileView view = new() { ViewModel = new LogFileViewModel(new MockCoreStatus(CoreState.Ready), logs, new LaunchOptions("app.log")) };

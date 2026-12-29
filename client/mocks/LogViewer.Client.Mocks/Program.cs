@@ -28,6 +28,7 @@ namespace LogViewer.Client.Mocks
                     .AddViewModels()
                     .AddSingleton<ICoreStatus>(new MockCoreStatus(CoreState.Ready))
                     .AddSingleton<ILogService>(new MockLogService(totalLines: 100_000))
+                    .AddSingleton<IFilePicker>(new MockFilePicker("picked.log"))
                     .AddSingleton(new LaunchOptions("sample.log")));
     }
 }

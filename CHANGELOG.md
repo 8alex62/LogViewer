@@ -23,5 +23,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Server: every request needs a token, read on the standard input at startup, and the server stops when this input closes.
 - Client: the desktop application starts the Core on a free port with a new token, tells when it is not running, and never leaves it behind.
 - Client: the desktop application shows the lines of the file given as argument, with their numbers. Lines are read page by page while scrolling, whatever the size of the file, and a message tells when the file is missing or cannot be read.
+- Client: the **Open…** button and Ctrl+O open a file with the file picker of the system.
 - `AGENTS.md`: where each file goes and the C# rules, for people and AI agents.
 - CI for the client: format, build and tests on Linux and Windows, weekly Dependabot updates for NuGet.

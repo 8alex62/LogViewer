@@ -64,7 +64,9 @@ namespace LogViewer.Client.Core.ViewModels
         // Going through all the lines would load the whole file.
         IEnumerator<LogLineViewModel> IEnumerable<LogLineViewModel>.GetEnumerator() => throw new NotSupportedException();
 
-        IEnumerator IEnumerable.GetEnumerator() => throw new NotSupportedException();
+        // Avalonia goes through the list that another one replaces, to find the controls in it: there is none, so the
+        // lines in memory are enough.
+        IEnumerator IEnumerable.GetEnumerator() => this.pages.Values.SelectMany(lines => lines).GetEnumerator();
 
         void ICollection.CopyTo(Array array, int index) => throw new NotSupportedException();
 
