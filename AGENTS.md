@@ -17,6 +17,7 @@ Rules for whoever writes code here, human or AI agent. They complete [docs/archi
 | View model | `LogViewer.Client.Core/ViewModels/` |
 | Registration of services | `DependencyInjection/` of the project that owns them |
 | View | `LogViewer.Client.UI/Views/` |
+| Control that Avalonia does not have (`LogLinesPanel`) | `LogViewer.Client.UI/Controls/` |
 | Data of the XAML previewer | `LogViewer.Client.UI/Design/` |
 | Child process | `LogViewer.Desktop/Processes/` |
 | Logs of the application | `LogViewer.Desktop/Logging/` |
