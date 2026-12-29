@@ -27,5 +27,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Client: files dropped on the window open, and an indicator tells it while they are over the window.
 - Client: each file opens in its own tab, closed with its button or a middle click. Opening a file again shows its tab, and a tab keeps its place in the lines.
 - Server: `CloseFile` releases a file, when its tab is closed.
-- `AGENTS.md`: where each file goes and the C# rules, for people and AI agents.
+- `AGENTS.md`: where each file goes, the C# rules, and the Avalonia documentation to read before changing the interface, for people and AI agents.
 - CI for the client: format, build and tests on Linux and Windows, weekly Dependabot updates for NuGet.

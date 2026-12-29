@@ -42,6 +42,15 @@ The build checks what `.editorconfig` can express: block-scoped namespaces with 
 - Assertions use Shouldly, never `Assert`.
 - A new service that needs the outside comes with its mock, a new view with its `DesignData` and its UI test.
 
+## Avalonia
+
+**Read the page of the [Avalonia documentation](https://docs.avaloniaui.net) before writing or changing anything that touches the interface**: views, controls, styles, bindings, input, drag and drop, clipboard, files and windows, UI tests. Do not rely on memory or on examples for Avalonia 11: this project uses Avalonia 12, and the API changed.
+
+- AI agents: the same pages are in Markdown in [AvaloniaUI/avalonia-docs](https://github.com/AvaloniaUI/avalonia-docs/tree/main/docs). Read the page itself, not a summary.
+- Follow the documentation. When the code has to differ, tell why in a comment or in the pull request.
+- The rules of this file win over its examples, which bind in the XAML, for instance.
+- The platforms do not all behave the same: read the notes about Windows, Linux and macOS, and test what differs.
+
 ## Privacy
 
 Log files never leave the machine ([ADR 0005](docs/adr/0005-privacy-logs-never-leave-the-machine.md)). A log message of the application never holds the name, the path or the content of a file the user opened, nor a filter, nor the token of the Core.
