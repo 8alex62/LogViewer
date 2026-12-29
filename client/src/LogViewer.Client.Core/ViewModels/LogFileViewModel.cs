@@ -10,9 +10,12 @@ namespace LogViewer.Client.Core.ViewModels
     /// <summary>The open file: its lines, or why they are not shown.</summary>
     public sealed class LogFileViewModel : ReactiveObject
     {
+        private const string Opening = "Opening the file…";
+
         private readonly ILogService logs;
         private LogLineCollection? lines;
         private string? message;
+        private int openings; // Number of files opened so far.
 
         /// <summary>Opens the file given at launch, if any, as soon as the Core is ready.</summary>
         public LogFileViewModel(ICoreStatus core, ILogService logs, LaunchOptions options)
@@ -23,7 +26,7 @@ namespace LogViewer.Client.Core.ViewModels
                 return;
             }
 
-            this.message = "Opening the file…";
+            this.message = Opening;
             core.State
                 .Where(state => state != CoreState.Starting) // Also when it cannot start: the answer ends the opening.
                 .Take(1)
@@ -45,6 +48,29 @@ namespace LogViewer.Client.Core.ViewModels
             private set => this.RaiseAndSetIfChanged(ref this.message, value);
         }
 
+        /// <summary>Opens a file in place of the current one. <see cref="Message"/> tells if it cannot be read.</summary>
+        public async Task OpenAsync(string path)
+        {
+            // The user can open another file before the end: only the last one is shown.
+            int opening = ++this.openings;
+            this.Lines = null;
+            this.Message = Opening;
+            try
+            {
+                LogFile file = await this.logs.OpenFileAsync(path);
+                LogPage start = await this.logs.GetLinesAsync(file, start: 0, count: 1); // Only for the number of lines.
+                if (opening == this.openings)
+                {
+                    this.Lines = new LogLineCollection(this.logs, file, start.TotalLines, error => this.Tell(opening, error, path));
+                    this.Message = null;
+                }
+            }
+            catch (LogServiceException exception)
+            {
+                this.Tell(opening, exception.Error, path);
+            }
+        }
+
         private static string? Describe(LogServiceError? error, string path) => error switch
         {
             null => null,
@@ -54,18 +80,12 @@ namespace LogViewer.Client.Core.ViewModels
             _ => $"LogViewer could not read this file: {path}",
         };
 
-        private async Task OpenAsync(string path)
+        // Nothing about a file that is not the one shown anymore.
+        private void Tell(int opening, LogServiceError? error, string path)
         {
-            try
+            if (opening == this.openings)
             {
-                LogFile file = await this.logs.OpenFileAsync(path);
-                LogPage start = await this.logs.GetLinesAsync(file, start: 0, count: 1); // Only for the number of lines.
-                this.Lines = new LogLineCollection(this.logs, file, start.TotalLines, error => this.Message = Describe(error, path));
-                this.Message = null;
-            }
-            catch (LogServiceException exception)
-            {
-                this.Message = Describe(exception.Error, path);
+                this.Message = Describe(error, path);
             }
         }
     }

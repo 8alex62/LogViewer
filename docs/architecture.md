@@ -56,7 +56,7 @@ flowchart BT
 |---|---|---|
 | `LogViewer.Client.Core` | View models, states of the application, interfaces of the services and the data they exchange | nothing (ReactiveUI and the dependency injection abstractions only) |
 | `LogViewer.Client.Infrastructure` | Implementations of the interfaces: the gRPC client of the Core (`GrpcLogService`), generated from the contract | `Client.Core` |
-| `LogViewer.Client.UI` | Avalonia views, styles and `App`, shared by desktop and web | `Client.Core` |
+| `LogViewer.Client.UI` | Avalonia views, styles and `App`, shared by desktop and web, and the services that need a window (`StorageFilePicker`) | `Client.Core` |
 | `LogViewer.Desktop` | Desktop entry point, composition root, management of the Core process (`CoreProcess`) | all but the mocks |
 | `LogViewer.Client.Mocks` (`client/mocks/`) | Same views and view models, with mocks in place of the services that need the outside. For the XAML previewer and the UI tests, never shipped | `Client.UI`, `Client.Core` |
 
@@ -86,7 +86,7 @@ If the Core cannot start or ends by itself, the main window tells the user. It i
 
 ## Display of the lines
 
-The desktop application opens the file given as argument, once the Core is ready. It never holds the whole file:
+The desktop application opens the file given as argument, once the Core is ready, or the one that the user chooses with the file picker (`IFilePicker`). A new file replaces the current one: if several are opened in a row, only the last one is shown. The application never holds the whole file:
 
 1. `OpenFile` indexes the file, then a first `GetLines` gives its number of lines.
 2. `LogLineCollection` is a list of that length. The view only asks for the visible lines: it gets them empty at once, so it never waits, and each one is filled when its page of 100 lines arrives.

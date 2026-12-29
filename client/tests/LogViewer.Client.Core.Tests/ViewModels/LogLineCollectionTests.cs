@@ -100,8 +100,26 @@ namespace LogViewer.Client.Core.Tests.ViewModels
 
             ((IList)lines).IndexOf(line).ShouldBe(500);
             ((IList)lines).IndexOf(null).ShouldBe(-1);
-            Should.Throw<NotSupportedException>(() => ((IEnumerable)lines).GetEnumerator());
+            Should.Throw<NotSupportedException>(() => ((IEnumerable<LogLineViewModel>)lines).GetEnumerator());
             logs.Requests.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void OnlyGivesTheLinesInMemoryToAvalonia()
+        {
+            FakeLogService logs = new(totalLines: 1000);
+            LogLineCollection lines = this.Open(logs, totalLines: 1000);
+            _ = lines[500];
+
+            // Not Cast: it would use the typed enumerator, which is refused.
+            List<long> given = [];
+            foreach (object line in (IEnumerable)lines)
+            {
+                given.Add(((LogLineViewModel)line).Index);
+            }
+
+            given.ShouldBe(Enumerable.Range(500, 100).Select(index => (long)index));
+            logs.Requests.ShouldBe([(500, 100)]);
         }
 
         private LogLineCollection Open(FakeLogService logs, long totalLines) =>

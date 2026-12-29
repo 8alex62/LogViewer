@@ -21,6 +21,11 @@ namespace LogViewer.Client.UI.Views
                     .DisposeWith(disposables);
                 this.OneWayBind(this.ViewModel, viewModel => viewModel.Lines, view => view.Lines.ItemsSource)
                     .DisposeWith(disposables);
+
+                // A new file is shown from its start: the list would stay where the previous one was scrolled.
+                this.WhenAnyValue(view => view.ViewModel!.Lines)
+                    .Subscribe(_ => this.Lines.Scroll?.Offset = default)
+                    .DisposeWith(disposables);
             });
         }
     }

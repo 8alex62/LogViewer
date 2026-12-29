@@ -11,6 +11,9 @@
                      Width="1100" Height="700"
                      MinWidth="480" MinHeight="320">
   <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8">
+      <Button x:Name="OpenFile" Content="Open…" HotKey="Ctrl+O" ToolTip.Tip="Open a log file (Ctrl+O)" />
+    </StackPanel>
     <TextBlock x:Name="CoreMessage"
                DockPanel.Dock="Top"
                Margin="16"

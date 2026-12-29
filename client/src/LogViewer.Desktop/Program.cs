@@ -7,6 +7,7 @@ namespace LogViewer.Desktop
     using LogViewer.Client.Infrastructure.DependencyInjection;
     using LogViewer.Client.Infrastructure.Services;
     using LogViewer.Client.UI;
+    using LogViewer.Client.UI.DependencyInjection;
     using LogViewer.Desktop.Logging;
     using LogViewer.Desktop.Processes;
     using Microsoft.Extensions.DependencyInjection;
@@ -48,6 +49,7 @@ namespace LogViewer.Desktop
                 .UseReactiveUIWithMicrosoftDependencyResolver(services => services
                     .AddViewModels()
                     .AddGrpcServices()
+                    .AddWindowServices()
                     .AddSingleton<ICoreStatus>(core)
                     .AddSingleton<ICoreEndpoint>(core)
                     .AddSingleton(options)

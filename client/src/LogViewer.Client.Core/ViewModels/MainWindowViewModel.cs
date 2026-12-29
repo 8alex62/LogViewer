@@ -11,9 +11,22 @@ namespace LogViewer.Client.Core.ViewModels
     {
         private readonly ObservableAsPropertyHelper<string?> coreMessage;
 
-        public MainWindowViewModel(ICoreStatus core, LogFileViewModel file)
+        public MainWindowViewModel(ICoreStatus core, IFilePicker picker, LogFileViewModel file)
         {
             this.File = file;
+            this.OpenFile = ReactiveCommand.CreateFromTask(
+                picker.PickFileAsync,
+                core.State.Select(state => state == CoreState.Ready).ObserveOn(RxSchedulers.MainThreadScheduler));
+
+            // Out of the command, so that the user can choose another file while a long one opens.
+            this.OpenFile.Subscribe(async path =>
+            {
+                if (path is not null)
+                {
+                    await file.OpenAsync(path);
+                }
+            });
+
             this.coreMessage = core.State
                 .Select(state => state == CoreState.Stopped ? "LogViewer cannot read files: its Core is not running. Restart LogViewer." : null)
                 .ToProperty(this, nameof(this.CoreMessage), scheduler: RxSchedulers.MainThreadScheduler);
@@ -24,6 +37,9 @@ namespace LogViewer.Client.Core.ViewModels
 
         /// <summary>The file shown in the window.</summary>
         public LogFileViewModel File { get; }
+
+        /// <summary>Lets the user choose the file to show. Gives its path, or null if the user cancelled.</summary>
+        public ReactiveCommand<RxVoid, string?> OpenFile { get; }
 
         /// <summary>What to tell the user about the Core, if anything.</summary>
         public string? CoreMessage => this.coreMessage.Value;
