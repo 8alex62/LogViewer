@@ -17,5 +17,9 @@ namespace LogViewer.Client.Core.Services
         /// </returns>
         /// <exception cref="LogServiceException">The file cannot be read.</exception>
         Task<LogPage> GetLinesAsync(LogFile file, long start, int count);
+
+        /// <summary>Lets the Core forget a file. Its lines cannot be read anymore.</summary>
+        /// <exception cref="LogServiceException">The file is not open, or the Core has stopped.</exception>
+        Task CloseFileAsync(LogFile file);
     }
 }

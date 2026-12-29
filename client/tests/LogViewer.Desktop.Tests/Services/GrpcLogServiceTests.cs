@@ -51,6 +51,18 @@ namespace LogViewer.Desktop.Tests.Services
         }
 
         [Fact]
+        public async Task CannotReadAFileOnceItIsClosed()
+        {
+            await this.StartCoreAsync();
+            LogFile file = await this.logs.OpenFileAsync(this.CreateFile("line"));
+
+            await this.logs.CloseFileAsync(file);
+
+            (await Should.ThrowAsync<LogServiceException>(() => this.logs.GetLinesAsync(file, start: 0, count: 1)))
+                .Error.ShouldBe(LogServiceError.Unknown);
+        }
+
+        [Fact]
         public async Task TellsWhenTheFileIsMissing()
         {
             await this.StartCoreAsync();

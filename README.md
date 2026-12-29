@@ -6,7 +6,7 @@
 
 A fast, privacy-first viewer for large log files, on desktop (Windows, Linux) and in the browser.
 
-> **Status:** early development (Sprint 2, *Desktop walking skeleton*). The Core opens plain text files and serves their lines over gRPC; the desktop client shows the lines of the file that the user chooses, or of the one given as argument.
+> **Status:** early development (Sprint 2, *Desktop walking skeleton*). The Core opens plain text files and serves their lines over gRPC; the desktop client shows the files that the user chooses, or the one given as argument, each in its tab.
 
 ## Goals
 
@@ -99,7 +99,7 @@ dotnet run --project src/LogViewer.Desktop -- ../samples/plain/simple-lf.log   #
 dotnet run --project mocks/LogViewer.Client.Mocks                              # same views on mocks, without the Core
 ```
 
-Without a file as argument, open one with the **Open…** button or Ctrl+O.
+Open other files with the **Open…** button or Ctrl+O: each one has its tab, closed with its button or a middle click.
 
 The desktop client starts the Core, on a free port with a new token, and stops it when it closes. The build of the client copies the Core that Cargo built (`core/target/debug`, or `release` with `-c Release`): after a change in the Core, run `cargo build` before `dotnet run`. Without it, the window tells that the Core is not running.
 

@@ -18,5 +18,7 @@ namespace LogViewer.Client.Mocks.Services
                 .Select(line => new LogLine(start + line, $"2026-12-28 10:00:00 INFO Sample line {start + line + 1}", IsTruncated: false));
             return Task.FromResult(new LogPage(totalLines, [.. lines]));
         }
+
+        public Task CloseFileAsync(LogFile file) => Task.CompletedTask;
     }
 }

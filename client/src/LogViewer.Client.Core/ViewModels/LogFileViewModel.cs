@@ -3,36 +3,29 @@ namespace LogViewer.Client.Core.ViewModels
     using LogViewer.Client.Core.Errors;
     using LogViewer.Client.Core.Models;
     using LogViewer.Client.Core.Services;
-    using LogViewer.Client.Core.States;
     using ReactiveUI;
     using ReactiveUI.Primitives;
 
-    /// <summary>The open file: its lines, or why they are not shown.</summary>
-    public sealed class LogFileViewModel : ReactiveObject
+    /// <summary>A file in its tab: its lines, or why they are not shown.</summary>
+    public sealed class LogFileViewModel(ILogService logs, string filePath) : ReactiveObject
     {
         private const string Opening = "Opening the file…";
 
-        private readonly ILogService logs;
+        private readonly ILogService logs = logs;
+        private LogFile? file; // Only while the Core holds it.
         private LogLineCollection? lines;
-        private string? message;
-        private int openings; // Number of files opened so far.
+        private string? message = Opening;
+        private bool isOpening;
+        private bool isClosed;
 
-        /// <summary>Opens the file given at launch, if any, as soon as the Core is ready.</summary>
-        public LogFileViewModel(ICoreStatus core, ILogService logs, LaunchOptions options)
-        {
-            this.logs = logs;
-            if (options.FilePath is not string path)
-            {
-                return;
-            }
+        /// <summary>Full path of the file.</summary>
+        public string FilePath { get; } = filePath;
 
-            this.message = Opening;
-            core.State
-                .Where(state => state != CoreState.Starting) // Also when it cannot start: the answer ends the opening.
-                .Take(1)
-                .ObserveOn(RxSchedulers.MainThreadScheduler)
-                .Subscribe(async _ => await this.OpenAsync(path));
-        }
+        /// <summary>Name of the file, without its directory.</summary>
+        public string FileName { get; } = Path.GetFileName(filePath);
+
+        /// <summary>Asks to close the tab. The main window does it.</summary>
+        public ReactiveCommand<RxVoid, RxVoid> Close { get; } = ReactiveCommand.Create(() => { });
 
         /// <summary>The lines of the file, once it is open.</summary>
         public LogLineCollection? Lines
@@ -48,45 +41,75 @@ namespace LogViewer.Client.Core.ViewModels
             private set => this.RaiseAndSetIfChanged(ref this.message, value);
         }
 
-        /// <summary>Opens a file in place of the current one. <see cref="Message"/> tells if it cannot be read.</summary>
-        public async Task OpenAsync(string path)
+        /// <summary>
+        /// Opens the file, or tries again if it could not be read. Does nothing when it is already open.
+        /// <see cref="Message"/> tells if it cannot be read.
+        /// </summary>
+        public async Task OpenAsync()
         {
-            // The user can open another file before the end: only the last one is shown.
-            int opening = ++this.openings;
-            this.Lines = null;
+            if (this.isOpening || this.isClosed || this.Lines is not null)
+            {
+                return;
+            }
+
+            this.isOpening = true;
             this.Message = Opening;
             try
             {
-                LogFile file = await this.logs.OpenFileAsync(path);
-                LogPage start = await this.logs.GetLinesAsync(file, start: 0, count: 1); // Only for the number of lines.
-                if (opening == this.openings)
+                this.file = await this.logs.OpenFileAsync(this.FilePath);
+                if (this.isClosed)
                 {
-                    this.Lines = new LogLineCollection(this.logs, file, start.TotalLines, error => this.Tell(opening, error, path));
-                    this.Message = null;
+                    await this.ReleaseAsync(); // The user closed the tab before the answer.
+                    return;
                 }
+
+                LogPage start = await this.logs.GetLinesAsync(this.file, start: 0, count: 1); // Only for the number of lines.
+                this.Lines = new LogLineCollection(this.logs, this.file, start.TotalLines, error => this.Message = this.Describe(error));
+                this.Message = null;
             }
             catch (LogServiceException exception)
             {
-                this.Tell(opening, exception.Error, path);
+                this.Message = this.Describe(exception.Error);
+                await this.ReleaseAsync();
+            }
+            finally
+            {
+                this.isOpening = false;
             }
         }
 
-        private static string? Describe(LogServiceError? error, string path) => error switch
+        /// <summary>Lets the Core forget the file, once its tab is closed.</summary>
+        public Task CloseAsync()
+        {
+            this.isClosed = true;
+            return this.ReleaseAsync();
+        }
+
+        private async Task ReleaseAsync()
+        {
+            if (this.file is not LogFile open)
+            {
+                return;
+            }
+
+            this.file = null;
+            try
+            {
+                await this.logs.CloseFileAsync(open);
+            }
+            catch (LogServiceException)
+            {
+                // Nothing to tell: the Core has stopped, so it does not hold the file anymore.
+            }
+        }
+
+        private string? Describe(LogServiceError? error) => error switch
         {
             null => null,
             LogServiceError.CoreUnavailable => null, // The main window already tells it.
-            LogServiceError.FileNotFound => $"This file does not exist: {path}",
-            LogServiceError.AccessDenied => $"You are not allowed to read this file: {path}",
-            _ => $"LogViewer could not read this file: {path}",
+            LogServiceError.FileNotFound => $"This file does not exist: {this.FilePath}",
+            LogServiceError.AccessDenied => $"You are not allowed to read this file: {this.FilePath}",
+            _ => $"LogViewer could not read this file: {this.FilePath}",
         };
-
-        // Nothing about a file that is not the one shown anymore.
-        private void Tell(int opening, LogServiceError? error, string path)
-        {
-            if (opening == this.openings)
-            {
-                this.Message = Describe(error, path);
-            }
-        }
     }
 }

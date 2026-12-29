@@ -1,57 +1,45 @@
 namespace LogViewer.Client.Core.Tests.ViewModels
 {
     using LogViewer.Client.Core.Errors;
-    using LogViewer.Client.Core.Models;
-    using LogViewer.Client.Core.States;
     using LogViewer.Client.Core.Tests.Services;
     using LogViewer.Client.Core.ViewModels;
-    using ReactiveUI;
-    using ReactiveUI.Primitives.Concurrency;
 
     public class LogFileViewModelTests
     {
-        private readonly FakeCoreStatus core = new(CoreState.Starting);
-
-        // No UI thread here: the view model changes at once.
-        public LogFileViewModelTests() => RxSchedulers.MainThreadScheduler = Sequencer.Immediate;
-
         [Fact]
-        public void OpensTheFileOnceTheCoreIsReady()
+        public async Task ShowsTheLinesOnceTheFileIsOpen()
         {
             TaskCompletionSource answer = new();
             FakeLogService logs = new(totalLines: 5) { Delay = answer.Task };
-            LogFileViewModel viewModel = this.Open(logs);
-            logs.OpenedPaths.ShouldBeEmpty();
+            LogFileViewModel viewModel = new(logs, "app.log");
             viewModel.Message.ShouldNotBeNull().ShouldContain("Opening");
 
-            this.core.Signal.OnNext(CoreState.Ready);
-            logs.OpenedPaths.ShouldBe(["app.log"]);
+            Task opening = viewModel.OpenAsync();
             viewModel.Message.ShouldNotBeNull().ShouldContain("Opening");
+            viewModel.Lines.ShouldBeNull();
 
             answer.SetResult();
+            await opening;
             viewModel.Message.ShouldBeNull();
             viewModel.Lines.ShouldNotBeNull().Count.ShouldBe(5);
         }
 
         [Fact]
-        public void ShowsNothingWithoutAFile()
+        public void HasTheNameAndThePathOfTheFile()
         {
-            FakeLogService logs = new(totalLines: 5);
-            LogFileViewModel viewModel = this.Open(logs, path: null);
+            string path = Path.Combine("logs", "app.log");
+            LogFileViewModel viewModel = new(new FakeLogService(totalLines: 5), path);
 
-            this.core.Signal.OnNext(CoreState.Ready);
-
-            logs.OpenedPaths.ShouldBeEmpty();
-            viewModel.Message.ShouldBeNull();
-            viewModel.Lines.ShouldBeNull();
+            viewModel.FileName.ShouldBe("app.log");
+            viewModel.FilePath.ShouldBe(path);
         }
 
         [Fact]
-        public void AnEmptyFileIsNotAnError()
+        public async Task AnEmptyFileIsNotAnError()
         {
-            LogFileViewModel viewModel = this.Open(new FakeLogService(totalLines: 0));
+            LogFileViewModel viewModel = new(new FakeLogService(totalLines: 0), "app.log");
 
-            this.core.Signal.OnNext(CoreState.Ready);
+            await viewModel.OpenAsync();
 
             viewModel.Message.ShouldBeNull();
             viewModel.Lines.ShouldNotBeNull().Count.ShouldBe(0);
@@ -62,22 +50,39 @@ namespace LogViewer.Client.Core.Tests.ViewModels
         [InlineData(LogServiceError.AccessDenied, "You are not allowed to read this file: app.log")]
         [InlineData(LogServiceError.Unknown, "LogViewer could not read this file: app.log")]
         [InlineData(LogServiceError.CoreUnavailable, null)] // The main window tells it.
-        public void TellsWhyTheFileIsNotOpen(LogServiceError error, string? message)
+        public async Task TellsWhyTheFileIsNotOpen(LogServiceError error, string? message)
         {
-            LogFileViewModel viewModel = this.Open(new FakeLogService(totalLines: 5) { Error = error });
+            LogFileViewModel viewModel = new(new FakeLogService(totalLines: 5) { Error = error }, "app.log");
 
-            this.core.Signal.OnNext(CoreState.Ready);
+            await viewModel.OpenAsync();
 
             viewModel.Message.ShouldBe(message);
             viewModel.Lines.ShouldBeNull();
         }
 
         [Fact]
-        public void TellsThatAPageCannotBeReadUntilOneIs()
+        public async Task OnlyOpensAgainAfterAnError()
+        {
+            FakeLogService logs = new(totalLines: 5) { Error = LogServiceError.FileNotFound };
+            LogFileViewModel viewModel = new(logs, "app.log");
+            await viewModel.OpenAsync();
+
+            logs.Error = null;
+            await viewModel.OpenAsync();
+            LogLineCollection lines = viewModel.Lines.ShouldNotBeNull();
+            viewModel.Message.ShouldBeNull();
+
+            await viewModel.OpenAsync();
+            viewModel.Lines.ShouldBeSameAs(lines);
+            logs.OpenedPaths.ShouldBe(["app.log", "app.log"]);
+        }
+
+        [Fact]
+        public async Task TellsThatAPageCannotBeReadUntilOneIs()
         {
             FakeLogService logs = new(totalLines: 5);
-            LogFileViewModel viewModel = this.Open(logs);
-            this.core.Signal.OnNext(CoreState.Ready);
+            LogFileViewModel viewModel = new(logs, "app.log");
+            await viewModel.OpenAsync();
             LogLineCollection lines = viewModel.Lines.ShouldNotBeNull();
 
             logs.Error = LogServiceError.Unknown;
@@ -89,73 +94,49 @@ namespace LogViewer.Client.Core.Tests.ViewModels
             viewModel.Message.ShouldBeNull();
         }
 
-        [Fact]
-        public async Task OpensAnotherFileInPlaceOfTheCurrentOne()
-        {
-            FakeLogService logs = new(totalLines: 5);
-            LogFileViewModel viewModel = this.Open(logs);
-            this.core.Signal.OnNext(CoreState.Ready);
-            LogLineCollection first = viewModel.Lines.ShouldNotBeNull();
-
-            await viewModel.OpenAsync("other.log");
-
-            logs.OpenedPaths.ShouldBe(["app.log", "other.log"]);
-            viewModel.Lines.ShouldNotBeNull().ShouldNotBeSameAs(first);
-            viewModel.Message.ShouldBeNull();
-        }
-
-        [Fact]
-        public async Task AFileThatCannotBeReadReplacesTheCurrentOne()
-        {
-            FakeLogService logs = new(totalLines: 5);
-            LogFileViewModel viewModel = this.Open(logs);
-            this.core.Signal.OnNext(CoreState.Ready);
-
-            logs.Error = LogServiceError.AccessDenied;
-            await viewModel.OpenAsync("other.log");
-
-            viewModel.Lines.ShouldBeNull();
-            viewModel.Message.ShouldBe("You are not allowed to read this file: other.log");
-        }
-
         [Theory]
         [InlineData(null)]
-        [InlineData(LogServiceError.FileNotFound)]
-        public async Task OnlyShowsTheLastFileOpened(LogServiceError? lateError)
+        [InlineData(LogServiceError.CoreUnavailable)] // The Core has stopped: it holds no file anymore.
+        public async Task ClosesTheFileOnce(LogServiceError? error)
+        {
+            FakeLogService logs = new(totalLines: 5);
+            LogFileViewModel viewModel = new(logs, "app.log");
+            await viewModel.OpenAsync();
+
+            logs.Error = error;
+            await viewModel.CloseAsync();
+            await viewModel.CloseAsync();
+
+            logs.ClosedIds.ShouldBe(["app.log"]);
+        }
+
+        [Fact]
+        public async Task ClosesAFileThatWasStillOpening()
         {
             TaskCompletionSource answer = new();
             FakeLogService logs = new(totalLines: 5) { Delay = answer.Task };
-            LogFileViewModel viewModel = this.Open(logs, path: null);
-            Task slow = viewModel.OpenAsync("slow.log");
+            LogFileViewModel viewModel = new(logs, "app.log");
+            Task opening = viewModel.OpenAsync();
 
-            logs.Delay = Task.CompletedTask;
-            await viewModel.OpenAsync("fast.log");
-            LogLineCollection lines = viewModel.Lines.ShouldNotBeNull();
+            await viewModel.CloseAsync();
+            logs.ClosedIds.ShouldBeEmpty("The Core has not given its id yet.");
 
-            logs.Error = lateError;
             answer.SetResult();
-            await slow;
-
-            viewModel.Lines.ShouldBeSameAs(lines);
-            viewModel.Message.ShouldBeNull();
+            await opening;
+            logs.ClosedIds.ShouldBe(["app.log"]);
+            logs.Requests.ShouldBeEmpty();
         }
 
         [Fact]
-        public async Task ForgetsTheErrorsOfTheFileItReplaces()
+        public async Task DoesNotOpenOnceClosed()
         {
             FakeLogService logs = new(totalLines: 5);
-            LogFileViewModel viewModel = this.Open(logs);
-            this.core.Signal.OnNext(CoreState.Ready);
-            LogLineCollection first = viewModel.Lines.ShouldNotBeNull();
-            await viewModel.OpenAsync("other.log");
+            LogFileViewModel viewModel = new(logs, "app.log");
 
-            logs.Error = LogServiceError.Unknown;
-            _ = first[0];
+            await viewModel.CloseAsync();
+            await viewModel.OpenAsync();
 
-            viewModel.Message.ShouldBeNull();
+            logs.OpenedPaths.ShouldBeEmpty();
         }
-
-        private LogFileViewModel Open(FakeLogService logs, string? path = "app.log") =>
-            new(this.core, logs, new LaunchOptions(path));
     }
 }
