@@ -189,6 +189,59 @@ namespace LogViewer.Client.Core.Tests.ViewModels
         }
 
         [Fact]
+        public void ShowsTheNextAndThePreviousTabInALoop()
+        {
+            MainWindowViewModel viewModel = this.Create();
+            this.core.Signal.OnNext(CoreState.Ready);
+            this.Choose(viewModel, "a.log", "b.log", "c.log");
+
+            Shown(viewModel, viewModel.ShowNextFile, times: 4).ShouldBe(["a.log", "b.log", "c.log", "a.log"]);
+            Shown(viewModel, viewModel.ShowPreviousFile, times: 4).ShouldBe(["c.log", "b.log", "a.log", "c.log"]);
+        }
+
+        [Theory]
+        [InlineData(0, "a.log")]
+        [InlineData(1, "b.log")]
+        [InlineData(2, "b.log")] // There is no third tab.
+        public void ShowsATabByItsPosition(int index, string selected)
+        {
+            MainWindowViewModel viewModel = this.Create();
+            this.core.Signal.OnNext(CoreState.Ready);
+            this.Choose(viewModel, "a.log", "b.log");
+
+            viewModel.ShowFile.Execute(index).Subscribe();
+
+            viewModel.SelectedFile.ShouldBe(File(viewModel, selected));
+        }
+
+        [Fact]
+        public void ClosesTheSelectedTab()
+        {
+            MainWindowViewModel viewModel = this.Create();
+            this.core.Signal.OnNext(CoreState.Ready);
+            this.Choose(viewModel, "a.log", "b.log");
+
+            viewModel.CloseSelectedFile.Execute().Subscribe();
+
+            Names(viewModel).ShouldBe(["a.log"]);
+            viewModel.SelectedFile.ShouldBe(viewModel.Files[0]);
+            this.logs.ClosedIds.ShouldBe(["b.log"]);
+        }
+
+        [Fact]
+        public void TheCommandsOfTheTabsDoNothingWithoutATab()
+        {
+            MainWindowViewModel viewModel = this.Create();
+
+            viewModel.ShowNextFile.Execute().Subscribe();
+            viewModel.ShowPreviousFile.Execute().Subscribe();
+            viewModel.ShowFile.Execute(0).Subscribe();
+            viewModel.CloseSelectedFile.Execute().Subscribe();
+
+            viewModel.SelectedFile.ShouldBeNull();
+        }
+
+        [Fact]
         public void OnlyOpensFilesWhileTheCoreRuns()
         {
             MainWindowViewModel viewModel = this.Create();
@@ -203,6 +256,18 @@ namespace LogViewer.Client.Core.Tests.ViewModels
         }
 
         private static IEnumerable<string> Names(MainWindowViewModel viewModel) => viewModel.Files.Select(file => file.FileName);
+
+        private static List<string?> Shown(MainWindowViewModel viewModel, ReactiveCommand<RxVoid, RxVoid> command, int times)
+        {
+            List<string?> names = [];
+            for (int i = 0; i < times; i++)
+            {
+                command.Execute().Subscribe();
+                names.Add(viewModel.SelectedFile?.FileName);
+            }
+
+            return names;
+        }
 
         private static LogFileViewModel File(MainWindowViewModel viewModel, string name) =>
             viewModel.Files.Single(file => file.FileName == name);

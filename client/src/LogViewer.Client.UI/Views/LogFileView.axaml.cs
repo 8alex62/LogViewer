@@ -1,5 +1,7 @@
 namespace LogViewer.Client.UI.Views
 {
+    using Avalonia;
+    using Avalonia.Controls;
     using LogViewer.Client.Core.ViewModels;
     using ReactiveUI;
     using ReactiveUI.Avalonia;
@@ -23,5 +25,18 @@ namespace LogViewer.Client.UI.Views
                     .DisposeWith(disposables);
             });
         }
+
+        /// <summary>Gives the focus to the selected line or, when it is not visible, to the first one that is: the list does not scroll.</summary>
+        public void FocusLines()
+        {
+            this.UpdateLayout(); // The lines have no view before.
+            Control[] visible = [.. this.Lines.GetRealizedContainers().Where(this.IsVisibleLine).OrderBy(this.Lines.IndexFromContainer)];
+            Control? line = visible.FirstOrDefault(line => this.Lines.IndexFromContainer(line) == this.Lines.SelectedIndex) ?? visible.FirstOrDefault();
+            line?.Focus();
+        }
+
+        // The list also has views for lines just out of sight.
+        private bool IsVisibleLine(Control line) =>
+            line.TranslatePoint(default, this.Lines) is Point top && top.Y >= 0 && top.Y + line.Bounds.Height <= this.Lines.Bounds.Height;
     }
 }

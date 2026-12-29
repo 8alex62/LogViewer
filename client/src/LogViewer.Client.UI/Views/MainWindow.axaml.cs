@@ -8,12 +8,14 @@ namespace LogViewer.Client.UI.Views
     using Avalonia.Controls.Templates;
     using Avalonia.Input;
     using Avalonia.Platform.Storage;
+    using Avalonia.Threading;
     using Avalonia.VisualTree;
     using LogViewer.Client.Core.ViewModels;
     using ReactiveUI;
     using ReactiveUI.Avalonia;
     using ReactiveUI.Binding;
     using ReactiveUI.Primitives;
+    using ReactiveUI.Primitives.Disposables;
 
     public sealed partial class MainWindow : ReactiveWindow<MainWindowViewModel>
     {
@@ -47,7 +49,31 @@ namespace LogViewer.Client.UI.Views
                     .DisposeWith(disposables);
                 this.Bind(this.ViewModel, viewModel => viewModel.SelectedFile, view => view.Files.SelectedItem, file => file, item => item as LogFileViewModel)
                     .DisposeWith(disposables);
+                if (this.ViewModel is MainWindowViewModel viewModel)
+                {
+                    KeyBinding[] shortcuts = [.. GetTabShortcuts(viewModel)];
+                    this.KeyBindings.AddRange(shortcuts);
+                    Scope.Create(() => this.KeyBindings.RemoveAll(shortcuts.Contains)).DisposeWith(disposables);
+
+                    // Once the view of the tab is loaded: it can be shown for the first time.
+                    viewModel.ShowNextFile.Merge(viewModel.ShowPreviousFile).Merge(viewModel.ShowFile).Merge(viewModel.CloseSelectedFile)
+                        .Subscribe(_ => Dispatcher.UIThread.Post(this.FocusLines, DispatcherPriority.Background))
+                        .DisposeWith(disposables);
+                }
             });
+        }
+
+        // Of the window, so that they work wherever the focus is.
+        private static IEnumerable<KeyBinding> GetTabShortcuts(MainWindowViewModel viewModel)
+        {
+            yield return new() { Gesture = new(Key.Tab, KeyModifiers.Control), Command = viewModel.ShowNextFile };
+            yield return new() { Gesture = new(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), Command = viewModel.ShowPreviousFile };
+            yield return new() { Gesture = new(Key.W, KeyModifiers.Control), Command = viewModel.CloseSelectedFile };
+            for (int index = 0; index < 9; index++)
+            {
+                yield return new() { Gesture = new(Key.D1 + index, KeyModifiers.Control), Command = viewModel.ShowFile, CommandParameter = index };
+                yield return new() { Gesture = new(Key.NumPad1 + index, KeyModifiers.Control), Command = viewModel.ShowFile, CommandParameter = index };
+            }
         }
 
         // The lines are not in a TabItem, so a middle click on them closes nothing.
@@ -63,6 +89,15 @@ namespace LogViewer.Client.UI.Views
         // Without the folders: the Core only opens files.
         private static string[] GetPaths(DragEventArgs args) =>
             [.. (args.DataTransfer.TryGetFiles() ?? []).OfType<IStorageFile>().Select(file => file.TryGetLocalPath()).OfType<string>()];
+
+        // The focus goes away with the lines of the previous tab: without it, the arrows would do nothing until a click.
+        private void FocusLines()
+        {
+            if (this.ViewModel?.SelectedFile is LogFileViewModel file && this.fileViews.TryGetValue(file, out LogFileView? view))
+            {
+                view.FocusLines();
+            }
+        }
 
         // Also called when the drag goes from a control of the window to another.
         private void OnDragEnter(object? sender, DragEventArgs args)
