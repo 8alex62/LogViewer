@@ -99,7 +99,7 @@ dotnet run --project src/LogViewer.Desktop -- ../samples/plain/simple-lf.log   #
 dotnet run --project mocks/LogViewer.Client.Mocks                              # same views on mocks, without the Core
 ```
 
-Open other files with the **Open…** button or Ctrl+O: each one has its tab, closed with its button or a middle click.
+Open other files with the **Open…** button or Ctrl+O, or drop them on the window: each one has its tab, closed with its button or a middle click.
 
 The desktop client starts the Core, on a free port with a new token, and stops it when it closes. The build of the client copies the Core that Cargo built (`core/target/debug`, or `release` with `-c Release`): after a change in the Core, run `cargo build` before `dotnet run`. Without it, the window tells that the Core is not running.
 

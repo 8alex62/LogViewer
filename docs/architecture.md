@@ -86,7 +86,7 @@ If the Core cannot start or ends by itself, the main window tells the user. It i
 
 ## Display of the lines
 
-The desktop application opens the file given as argument, once the Core is ready, and those that the user chooses with the file picker (`IFilePicker`). `MainWindowViewModel` holds one `LogFileViewModel` per file, shown in its own tab. A file that already has a tab is not opened twice: its tab is selected, and the file is only read again if it could not be read before. The application never holds a whole file:
+The desktop application opens the file given as argument, once the Core is ready, and those that the user chooses with the file picker (`IFilePicker`) or drops on the window. `MainWindowViewModel` holds one `LogFileViewModel` per file, shown in its own tab. A file that already has a tab is not opened twice: its tab is selected, and the file is only read again if it could not be read before. The application never holds a whole file:
 
 1. `OpenFile` indexes the file, then a first `GetLines` gives its number of lines.
 2. `LogLineCollection` is a list of that length. The view only asks for the visible lines: it gets them empty at once, so it never waits, and each one is filled when its page of 100 lines arrives.

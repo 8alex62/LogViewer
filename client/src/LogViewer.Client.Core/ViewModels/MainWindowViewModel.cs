@@ -25,12 +25,13 @@ namespace LogViewer.Client.Core.ViewModels
         {
             this.logs = logs;
             this.Files = new ReadOnlyObservableCollection<LogFileViewModel>(this.files);
-            this.OpenFiles = ReactiveCommand.CreateFromTask(
-                picker.PickFilesAsync,
-                core.State.Select(state => state == CoreState.Ready).ObserveOn(RxSchedulers.MainThreadScheduler));
+            IObservable<bool> canOpen = core.State.Select(state => state == CoreState.Ready).ObserveOn(RxSchedulers.MainThreadScheduler);
+            this.OpenFiles = ReactiveCommand.CreateFromTask(picker.PickFilesAsync, canOpen);
+            this.DropFiles = ReactiveCommand.Create<IReadOnlyList<string>, IReadOnlyList<string>>(paths => paths, canOpen);
 
-            // Out of the command, so that the user can choose other files while a long one opens.
-            this.OpenFiles.Subscribe(async paths => await Task.WhenAll(paths.Select(path => this.ShowTab(path).OpenAsync())));
+            // Out of the commands, so that the user can choose other files while a long one opens.
+            this.OpenFiles.Merge(this.DropFiles)
+                .Subscribe(async paths => await Task.WhenAll(paths.Select(path => this.ShowTab(path).OpenAsync())));
 
             if (options.FilePath is string path)
             {
@@ -62,6 +63,9 @@ namespace LogViewer.Client.Core.ViewModels
 
         /// <summary>Lets the user choose the files to open. Gives their paths, or nothing if the user cancelled.</summary>
         public ReactiveCommand<RxVoid, IReadOnlyList<string>> OpenFiles { get; }
+
+        /// <summary>Opens the files that the user drops on the window, from their full paths.</summary>
+        public ReactiveCommand<IReadOnlyList<string>, IReadOnlyList<string>> DropFiles { get; }
 
         /// <summary>What to tell the user about the Core, if anything.</summary>
         public string? CoreMessage => this.coreMessage.Value;
