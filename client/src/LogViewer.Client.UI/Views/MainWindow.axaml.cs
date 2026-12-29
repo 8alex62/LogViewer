@@ -72,9 +72,9 @@ namespace LogViewer.Client.UI.Views
             this.OnDragOver(sender, args);
         }
 
-        // Always a copy: after a move, the other application would delete the files.
+        // Always a copy, whatever the other application offers: after a move, it would delete the files.
         private void OnDragOver(object? sender, DragEventArgs args) =>
-            args.DragEffects &= this.DropIndicator.IsVisible ? DragDropEffects.Copy : DragDropEffects.None;
+            args.DragEffects = this.DropIndicator.IsVisible ? DragDropEffects.Copy : DragDropEffects.None;
 
         private void OnDragLeave(object? sender, DragEventArgs args) => this.DropIndicator.IsVisible = false;
 

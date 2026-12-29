@@ -44,6 +44,22 @@ namespace LogViewer.Client.UI.Tests.Views
             viewModel.Files[0].FilePath.ShouldBe(Path.Combine(this.directory.FullName, "a.log"));
         }
 
+        // On Linux, the other application only offers one effect at a time: a move when the user holds Shift, for example.
+        [AvaloniaTheory]
+        [InlineData(DragDropEffects.Move)]
+        [InlineData(DragDropEffects.Link)]
+        public async Task AnswersWithACopyWhateverTheOtherApplicationOffers(DragDropEffects offered)
+        {
+            MainWindow window = Show();
+            IDataTransfer files = await this.CreateDataAsync(window, "a.log");
+
+            Drag(window, Lines, RawDragEventType.DragEnter, files, offered).ShouldBe(DragDropEffects.Copy);
+            Drag(window, Lines, RawDragEventType.DragOver, files, offered).ShouldBe(DragDropEffects.Copy);
+            Drag(window, Lines, RawDragEventType.Drop, files, offered).ShouldBe(DragDropEffects.Copy);
+
+            window.ViewModel.ShouldNotBeNull().Files.ShouldHaveSingleItem().FileName.ShouldBe("a.log");
+        }
+
         [AvaloniaFact]
         public async Task ShowsTheIndicatorAsLongAsTheFilesAreOverTheWindow()
         {
@@ -118,15 +134,15 @@ namespace LogViewer.Client.UI.Tests.Views
         private static Border Indicator(MainWindow window) => window.FindControl<Border>("DropIndicator").ShouldNotBeNull();
 
         /// <summary>Gives what the window answers to the other application.</summary>
-        private static DragDropEffects Drag(MainWindow window, Point position, RawDragEventType type, IDataTransfer data)
+        private static DragDropEffects Drag(MainWindow window, Point position, RawDragEventType type, IDataTransfer data, DragDropEffects offered = AllEffects)
         {
-            DragDropEffects effects = AllEffects;
+            DragDropEffects effects = offered;
             EventHandler<DragEventArgs> read = (_, args) => effects = args.DragEffects; // Called after the handlers of the window.
             DragDrop.AddDragEnterHandler(window, read);
             DragDrop.AddDragOverHandler(window, read);
             DragDrop.AddDropHandler(window, read);
 
-            window.DragDrop(position, type, data, AllEffects);
+            window.DragDrop(position, type, data, offered);
             Dispatcher.UIThread.RunJobs();
 
             DragDrop.RemoveDragEnterHandler(window, read);
