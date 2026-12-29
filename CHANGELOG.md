@@ -26,6 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Client: the **Open…** button and Ctrl+O open one or several files with the file picker of the system.
 - Client: files dropped on the window open, and an indicator tells it while they are over the window.
 - Client: each file opens in its own tab, closed with its button or a middle click. Opening a file again shows its tab, and a tab keeps its place in the lines.
+- Client: Ctrl+Tab and Ctrl+Shift+Tab show the next and the previous tab, Ctrl+1 to Ctrl+9 a tab by its position, and Ctrl+W closes the tab. The arrows then move in its lines, without a click.
 - Server: `CloseFile` releases a file, when its tab is closed.
 - `AGENTS.md`: where each file goes, the C# rules, and the Avalonia documentation to read before changing the interface, for people and AI agents.
 - CI for the client: format, build and tests on Linux and Windows, weekly Dependabot updates for NuGet.

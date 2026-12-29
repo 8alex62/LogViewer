@@ -33,6 +33,11 @@ namespace LogViewer.Client.Core.ViewModels
             this.OpenFiles.Merge(this.DropFiles)
                 .Subscribe(async paths => await Task.WhenAll(paths.Select(path => this.ShowTab(path).OpenAsync())));
 
+            this.ShowNextFile = ReactiveCommand.Create(() => this.ShowNeighbor(1));
+            this.ShowPreviousFile = ReactiveCommand.Create(() => this.ShowNeighbor(-1));
+            this.ShowFile = ReactiveCommand.Create<int>(index => this.SelectedFile = this.files.ElementAtOrDefault(index) ?? this.SelectedFile);
+            this.CloseSelectedFile = ReactiveCommand.Create(() => { this.SelectedFile?.Close.Execute().Subscribe(); });
+
             if (options.FilePath is string path)
             {
                 LogFileViewModel file = this.ShowTab(path);
@@ -67,6 +72,18 @@ namespace LogViewer.Client.Core.ViewModels
         /// <summary>Opens the files that the user drops on the window, from their full paths.</summary>
         public ReactiveCommand<IReadOnlyList<string>, IReadOnlyList<string>> DropFiles { get; }
 
+        /// <summary>Shows the next tab, or the first one after the last one.</summary>
+        public ReactiveCommand<RxVoid, RxVoid> ShowNextFile { get; }
+
+        /// <summary>Shows the previous tab, or the last one before the first one.</summary>
+        public ReactiveCommand<RxVoid, RxVoid> ShowPreviousFile { get; }
+
+        /// <summary>Shows the tab at a position, from 0. Does nothing when there is none.</summary>
+        public ReactiveCommand<int, RxVoid> ShowFile { get; }
+
+        /// <summary>Closes the tab that is shown, if any.</summary>
+        public ReactiveCommand<RxVoid, RxVoid> CloseSelectedFile { get; }
+
         /// <summary>What to tell the user about the Core, if anything.</summary>
         public string? CoreMessage => this.coreMessage.Value;
 
@@ -83,6 +100,14 @@ namespace LogViewer.Client.Core.ViewModels
 
             this.SelectedFile = file;
             return file;
+        }
+
+        private void ShowNeighbor(int step)
+        {
+            if (this.SelectedFile is LogFileViewModel file)
+            {
+                this.SelectedFile = this.files[(this.files.IndexOf(file) + step + this.files.Count) % this.files.Count];
+            }
         }
 
         private async Task CloseAsync(LogFileViewModel file)

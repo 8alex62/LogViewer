@@ -101,6 +101,13 @@ dotnet run --project mocks/LogViewer.Client.Mocks                              #
 
 Open other files with the **Open…** button or Ctrl+O, or drop them on the window: each one has its tab, closed with its button or a middle click.
 
+| Shortcut | Action |
+|---|---|
+| Ctrl+O | Open files |
+| Ctrl+Tab, Ctrl+Shift+Tab | Next tab, previous tab |
+| Ctrl+1 to Ctrl+9 | Tab at this position |
+| Ctrl+W | Close the tab |
+
 The desktop client starts the Core, on a free port with a new token, and stops it when it closes. The build of the client copies the Core that Cargo built (`core/target/debug`, or `release` with `-c Release`): after a change in the Core, run `cargo build` before `dotnet run`. Without it, the window tells that the Core is not running.
 
 The desktop client writes its own logs to the console and to one file per level (`info.log`, `warn.log`, `error.log`…), in `%LOCALAPPDATA%\LogViewer\logs` on Windows and `~/.local/share/LogViewer/logs` on Linux. A file that reaches 5 MiB becomes `info_01.log`, and only one old file is kept per level. Add `--debug` to get the debug and trace logs too:
